@@ -25,6 +25,7 @@ from pyro.infer.autoguide import AutoDelta
 from pyro import poutine
 from pyro.infer import config_enumerate
 
+from prism.channels import require_prism_channels
 from ..base import ClassificationResult
 
 logger = logging.getLogger(__name__)
@@ -346,7 +347,7 @@ class PostcodeMethod:
         
         # Preprocessing parameters
         self.p99_percentile = postcode_config.get("p99_percentile", 99)
-        self.baseline_channel = postcode_config.get("baseline_channel", "ch1")
+        self.baseline_channel = postcode_config.get("baseline_channel", "chn03")
         
         # PRISM panel parameters
         self.prism_panel_type = config.get("prism_panel_type", "PRISM30")
@@ -363,39 +364,31 @@ class PostcodeMethod:
         2. Construction of observation vector (ratios + intensity)
         
         Args:
-            data: Intensity data with columns ['ch1', 'ch2', 'ch3', 'ch4']
+            data: Intensity data with columns ['chn03', 'chn01', 'chn04', 'chn02']
         
         Returns:
             Preprocessed data with additional computed columns
         """
-        if not self._validate_data(data):
-            raise ValueError("Input data missing required channels")
-        
+        require_prism_channels(data.columns)
         processed = data.copy()
-        
-        # Ensure standard ch1-ch4 channel names
-        required_channels = ["ch1", "ch2", "ch3", "ch4"]
-        missing_channels = [col for col in required_channels if col not in processed.columns]
-        if missing_channels:
-            raise ValueError(f"Missing required channels: {missing_channels}")
-        
+
         # Step 1: P99 channel scaling
         scaled_data, scale_factors = self._p99_channel_scaling(processed)
         self.scale_factors = scale_factors
         
         # Step 2: Calculate ratios (for compatibility, stored in processed)
-        A = scaled_data['ch1'] + scaled_data['ch2'] + scaled_data['ch4']
+        A = scaled_data['chn03'] + scaled_data['chn01'] + scaled_data['chn02']
         A = A.replace(0, 1e-10)
-        processed['ch1/A'] = scaled_data['ch1'] / A
-        processed['ch2/A'] = scaled_data['ch2'] / A
-        processed['ch3/A'] = scaled_data['ch3'] / A
-        processed['ch4/A'] = scaled_data['ch4'] / A
+        processed['chn03/A'] = scaled_data['chn03'] / A
+        processed['chn01/A'] = scaled_data['chn01'] / A
+        processed['chn04/A'] = scaled_data['chn04'] / A
+        processed['chn02/A'] = scaled_data['chn02'] / A
         
         # Store scaled intensities for later use
-        processed['scaled_ch1'] = scaled_data['ch1']
-        processed['scaled_ch2'] = scaled_data['ch2']
-        processed['scaled_ch3'] = scaled_data['ch3']
-        processed['scaled_ch4'] = scaled_data['ch4']
+        processed['scaled_chn03'] = scaled_data['chn03']
+        processed['scaled_chn01'] = scaled_data['chn01']
+        processed['scaled_chn04'] = scaled_data['chn04']
+        processed['scaled_chn02'] = scaled_data['chn02']
         
         return processed
 
@@ -570,7 +563,7 @@ class PostcodeMethod:
 
     def _validate_data(self, data: pd.DataFrame) -> bool:
         """Validate input data has required channels."""
-        standard_channels = ["ch1", "ch2", "ch3", "ch4"]
+        standard_channels = ["chn03", "chn01", "chn04", "chn02"]
         has_standard_channels = all(col in data.columns for col in standard_channels)
         
         # Also support legacy PRISM channel names
@@ -589,7 +582,7 @@ class PostcodeMethod:
         """
         # Calculate P99 percentiles
         p99_values = {}
-        for ch in ['ch1', 'ch2', 'ch3', 'ch4']:
+        for ch in ['chn03', 'chn01', 'chn04', 'chn02']:
             if ch in intensity_df.columns:
                 p99_values[ch] = np.percentile(intensity_df[ch], self.p99_percentile)
             else:
@@ -602,7 +595,7 @@ class PostcodeMethod:
         
         # Calculate scale factors
         scale_factors = {}
-        for ch in ['ch1', 'ch2', 'ch3', 'ch4']:
+        for ch in ['chn03', 'chn01', 'chn04', 'chn02']:
             if ch == self.baseline_channel:
                 scale_factors[ch] = 1.0
             else:
@@ -624,9 +617,9 @@ class PostcodeMethod:
 
     def _construct_observation_vector(self, processed_data: pd.DataFrame) -> np.ndarray:
         """
-        Construct 5D observation vector: [ch1/A, ch2/A, ch3/A, ch4/A, sum_graded_channels].
+        Construct 5D observation vector: [chn03/A, chn01/A, chn04/A, chn02/A, sum_graded_channels].
         
-        Note: sum uses only graded channels (ch1, ch2, ch4), not ch3.
+        Note: sum uses only graded channels (chn03, chn01, chn02), not chn04.
 
         Important:
         - The original PoSTcode `decoding_function` applies its own log10 transform internally:
@@ -638,29 +631,29 @@ class PostcodeMethod:
         Returns:
             numpy array (N, 5, 1) for PoSTcode
         """
-        # Calculate ratios (A = ch1 + ch2 + ch4, excluding ch3)
-        A = processed_data['scaled_ch1'] + processed_data['scaled_ch2'] + processed_data['scaled_ch4']
+        # Calculate ratios (A = chn03 + chn01 + chn02, excluding chn04)
+        A = processed_data['scaled_chn03'] + processed_data['scaled_chn01'] + processed_data['scaled_chn02']
         A = A.replace(0, 1e-10)  # Avoid division by zero
         
         # Calculate ratios
         ratios = pd.DataFrame({
-            'ch1/A': processed_data['scaled_ch1'] / A,
-            'ch2/A': processed_data['scaled_ch2'] / A,
-            'ch3/A': processed_data['scaled_ch3'] / A,
-            'ch4/A': processed_data['scaled_ch4'] / A,
+            'chn03/A': processed_data['scaled_chn03'] / A,
+            'chn01/A': processed_data['scaled_chn01'] / A,
+            'chn04/A': processed_data['scaled_chn04'] / A,
+            'chn02/A': processed_data['scaled_chn02'] / A,
         })
         
-        # Magnitude (only graded channels: ch1, ch2, ch4). Keep it in linear scale.
-        sum_graded = processed_data["scaled_ch1"] + processed_data["scaled_ch2"] + processed_data["scaled_ch4"]
+        # Magnitude (only graded channels: chn03, chn01, chn02). Keep it in linear scale.
+        sum_graded = processed_data["scaled_chn03"] + processed_data["scaled_chn01"] + processed_data["scaled_chn02"]
         sum_graded = np.maximum(sum_graded.values.astype(float), 0.0)
         
         # Construct observation vector (N, 5, 1)
         N = len(processed_data)
         obs_vector = np.zeros((N, 5, 1))
-        obs_vector[:, 0, 0] = ratios['ch1/A'].values
-        obs_vector[:, 1, 0] = ratios['ch2/A'].values
-        obs_vector[:, 2, 0] = ratios['ch3/A'].values
-        obs_vector[:, 3, 0] = ratios['ch4/A'].values
+        obs_vector[:, 0, 0] = ratios['chn03/A'].values
+        obs_vector[:, 1, 0] = ratios['chn01/A'].values
+        obs_vector[:, 2, 0] = ratios['chn04/A'].values
+        obs_vector[:, 3, 0] = ratios['chn02/A'].values
         obs_vector[:, 4, 0] = sum_graded
         
         return obs_vector
@@ -669,7 +662,7 @@ class PostcodeMethod:
         """
         Load codebook and convert to PoSTcode format.
         
-        Codebook format: CSV with columns ['Gene', 'ch1/A', 'ch2/A', 'ch3/A', 'ch4/A', 'log10_sum']
+        Codebook format: CSV with columns ['Gene', 'chn03/A', 'chn01/A', 'chn04/A', 'chn02/A', 'log10_sum']
         Converts to PoSTcode format: (K, 5, 1) where K=31
         
         Returns:
@@ -687,10 +680,10 @@ class PostcodeMethod:
         # This dimension is meant to represent a positive linear-scale magnitude, and PoSTcode will
         # apply log10 internally + learn transformation parameters.
         codebook_array = np.zeros((len(codebook_df), 5, 1), dtype=float)
-        codebook_array[:, 0, 0] = codebook_df["ch1/A"].values.astype(float)
-        codebook_array[:, 1, 0] = codebook_df["ch2/A"].values.astype(float)
-        codebook_array[:, 2, 0] = codebook_df["ch3/A"].values.astype(float)
-        codebook_array[:, 3, 0] = codebook_df["ch4/A"].values.astype(float)
+        codebook_array[:, 0, 0] = codebook_df["chn03/A"].values.astype(float)
+        codebook_array[:, 1, 0] = codebook_df["chn01/A"].values.astype(float)
+        codebook_array[:, 2, 0] = codebook_df["chn04/A"].values.astype(float)
+        codebook_array[:, 3, 0] = codebook_df["chn02/A"].values.astype(float)
         codebook_array[:, 4, 0] = 1.0
         
         gene_names = codebook_df['Gene'].tolist()

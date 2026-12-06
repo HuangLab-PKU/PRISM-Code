@@ -10,6 +10,7 @@ import seaborn as sns
 from scipy.signal import argrelextrema
 from scipy.stats import gaussian_kde
 from sklearn.mixture import GaussianMixture as _GMM
+from prism.channels import read_intensity_csv, require_prism_channels
 from .colorspace import choose_g_layer_cuts
 from .codebook import COLOR_GRADE, GLAYER, PURE_G_PROBE, PROBE_GRADES, UNPRINTED, build_label_to_probe, code_tag, display_name, grades_by_slot
 from .context import plain
@@ -25,7 +26,7 @@ def run(context):
     figure_dir.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({'font.family': 'Arial', 'text.usetex': False, 'figure.dpi': 300})
     PRISM_PANEL = 'PRISM46'
-    Q_CHNS = ['Ye/A', 'B/A', 'R/A']
+    Q_CHNS = ['chn01/A', 'chn02/A', 'chn03/A']
     Q_NUM = int(COLOR_GRADE * (COLOR_GRADE + 1) / 2)
     XRANGE, YRANGE = ([-0.8, 0.8], [-0.6, 0.8])
     s = 0.05
@@ -40,12 +41,9 @@ def run(context):
     print(f'  genotype: {GENOTYPE}  (panel column gene_{GENOTYPE})', flush=True)
     print(f'  proteins: ' + ', '.join((f'{code_tag(p)}={PANEL[p]}' for p in sorted(PANEL) if CLASSES[p] == 'protein')), flush=True)
     print(f'  unprinted codewords: ' + ', '.join((code_tag(p) for p in sorted(PANEL) if CLASSES[p] == 'unprinted')), flush=True)
-    intensity = pd.read_csv(read_dir / 'intensity.csv', index_col=0)
-    _RENAME = {'r01_ex628': 'R', 'cyc_1_cy5': 'R', 'r01_ex586': 'Ye', 'cyc_1_TxRed': 'Ye', 'r01_ex531': 'G', 'cyc_1_cy3': 'G', 'r01_ex485': 'B', 'cyc_1_FAM': 'B'}
-    intensity.rename(columns=_RENAME, inplace=True)
-    _missing = [c for c in ('R', 'Ye', 'G', 'B') if c not in intensity.columns]
-    if _missing:
-        raise KeyError(f'intensity.csv is missing channels {_missing} after rename; columns present: {list(intensity.columns)}')
+    intensity = read_intensity_csv(read_dir / 'intensity.csv', index_col=0)
+    require_prism_channels(intensity.columns)
+
     CT = 0.25
     FG, FB = (0.6, 0.05)
     ARCSINH_COFACTOR = 0.3
@@ -60,29 +58,29 @@ def run(context):
     SG = None
     SG = context.options.get('sg')
     PURE_G_RATIO = context.options.get('pure_g_ratio')
-    _med = {c: float(intensity.loc[intensity[c] > 0, c].median()) for c in ('R', 'Ye', 'G', 'B')}
-    _rawsum = intensity['R'] + intensity['Ye'] + intensity['B']
-    _g_over_rawsum = float((intensity['G'] / _rawsum.replace(0, np.nan)).median())
+    _med = {c: float(intensity.loc[intensity[c] > 0, c].median()) for c in ('chn03', 'chn01', 'chn04', 'chn02')}
+    _rawsum = intensity['chn03'] + intensity['chn01'] + intensity['chn02']
+    _g_over_rawsum = float((intensity['chn04'] / _rawsum.replace(0, np.nan)).median())
     print(f'  detected spots: {len(intensity):,}', flush=True)
-    print(f"  channel medians: R={_med['R']:.0f} Ye={_med['Ye']:.0f} B={_med['B']:.0f} G={_med['G']:.0f}", flush=True)
+    print(f"  channel medians: R={_med['chn03']:.0f} Ye={_med['chn01']:.0f} B={_med['chn02']:.0f} G={_med['chn04']:.0f}", flush=True)
     if SG is None:
         SG = float(np.clip(np.interp(_g_over_rawsum, SG_ANCHOR_G_OVER_RAWSUM, SG_ANCHOR_SG), SG_MIN, SG_MAX))
         _sg_origin = f'interpolated from exp15 anchors {SG_ANCHOR_G_OVER_RAWSUM} -> {SG_ANCHOR_SG}'
     else:
         _sg_origin = 'explicit run configuration'
     print(f'  G/rawsum median = {_g_over_rawsum:.3f}  ->  SG = {SG:.2f} ({_sg_origin})', flush=True)
-    _B_raw = intensity['B'].copy()
-    intensity['B'] = np.maximum(_B_raw - intensity['G'] * CT, 0)
-    intensity['B_c'] = np.maximum(_B_raw - intensity['G'] * CT, 0)
-    intensity['Scaled_R'] = intensity['R'] * 1.0
-    intensity['Scaled_Ye'] = intensity['Ye'] * 1.0
-    intensity['Scaled_G'] = intensity['G'] * SG
-    intensity['Scaled_B'] = intensity['B'] * 1.0
-    intensity['sum'] = intensity['Scaled_R'] + intensity['Scaled_Ye'] + intensity['Scaled_B']
-    intensity['SR_c'] = intensity['R'] * SR_C
-    intensity['SYe_c'] = intensity['Ye'] * SYE_C
-    intensity['SB_c'] = intensity['B_c'] * SB_C
-    intensity['csum'] = intensity['SR_c'] + intensity['SYe_c'] + intensity['SB_c']
+    _B_raw = intensity['chn02'].copy()
+    intensity['chn02'] = np.maximum(_B_raw - intensity['chn04'] * CT, 0)
+    intensity['crosstalk_chn02'] = np.maximum(_B_raw - intensity['chn04'] * CT, 0)
+    intensity['scaled_chn03'] = intensity['chn03'] * 1.0
+    intensity['scaled_chn01'] = intensity['chn01'] * 1.0
+    intensity['scaled_chn04'] = intensity['chn04'] * SG
+    intensity['scaled_chn02'] = intensity['chn02'] * 1.0
+    intensity['sum'] = intensity['scaled_chn03'] + intensity['scaled_chn01'] + intensity['scaled_chn02']
+    intensity['corrected_chn03'] = intensity['chn03'] * SR_C
+    intensity['corrected_chn01'] = intensity['chn01'] * SYE_C
+    intensity['corrected_chn02'] = intensity['crosstalk_chn02'] * SB_C
+    intensity['csum'] = intensity['corrected_chn03'] + intensity['corrected_chn01'] + intensity['corrected_chn02']
 
     def valley_threshold(values, floor, label):
         """Noise/signal cut: the minimum of a 2-component GMM density on log10(values).
@@ -108,8 +106,8 @@ def run(context):
         print(f'  {label} (data-driven): valley={valley:.0f}, floor={floor:.0f} -> {thr:.0f}', flush=True)
         return (thr, valley)
     SUM_THRESHOLD, _sum_valley = valley_threshold(intensity['sum'], COLOR_RELIABILITY_FLOOR, 'sum threshold')
-    G_THRESHOLD, _g_valley = valley_threshold(intensity['G'], COLOR_RELIABILITY_FLOOR / 2.0, f'Cy3 threshold (probe {PURE_G_PROBE})')
-    _g_over_sum = intensity['G'] / intensity['sum'].replace(0, np.nan)
+    G_THRESHOLD, _g_valley = valley_threshold(intensity['chn04'], COLOR_RELIABILITY_FLOOR / 2.0, f'Cy3 threshold (probe {PURE_G_PROBE})')
+    _g_over_sum = intensity['chn04'] / intensity['sum'].replace(0, np.nan)
     _colour_ok = intensity['sum'] >= SUM_THRESHOLD
     _ratio_ceiling = float(_g_over_sum[_colour_ok].quantile(PURE_G_QUANTILE))
     if PURE_G_RATIO is None:
@@ -117,7 +115,7 @@ def run(context):
         print(f'  pure-Cy3 ratio (derived): q{PURE_G_QUANTILE:g} of G/(R+Ye+B) among {int(_colour_ok.sum()):,} colour-bearing spots = {_ratio_ceiling:.2f}, x{PURE_G_MARGIN} -> PURE_G_RATIO={PURE_G_RATIO:.2f}', flush=True)
     else:
         print(f'  pure-Cy3 ratio (given): {PURE_G_RATIO:.2f} (colour-codeword ceiling is {_ratio_ceiling:.2f})', flush=True)
-    _pure_g = ((_g_over_sum > PURE_G_RATIO) | ~np.isfinite(_g_over_sum)) & (intensity['G'] >= G_THRESHOLD)
+    _pure_g = ((_g_over_sum > PURE_G_RATIO) | ~np.isfinite(_g_over_sum)) & (intensity['chn04'] >= G_THRESHOLD)
     intensity_G = intensity[_pure_g].copy()
     intensity = intensity[~_pure_g].copy()
     _pure_bg_frac = float((intensity_G['sum'] < SUM_THRESHOLD).mean()) if len(intensity_G) else float('nan')
@@ -132,9 +130,9 @@ def run(context):
     axp[0].set_xlabel('log10( G / (R+Ye+B) )')
     axp[0].set_title(f'pure-Cy3 selection - {len(intensity_G):,} of {len(_r):,} spots right of the cut')
     axp[0].legend(fontsize=8)
-    sns.histplot(intensity.loc[intensity['G'] > 0, 'G'], bins=np.logspace(1, np.log10(60000), 200), ax=axp[1], color='0.6', label='colour path')
+    sns.histplot(intensity.loc[intensity['chn04'] > 0, 'chn04'], bins=np.logspace(1, np.log10(60000), 200), ax=axp[1], color='0.6', label='colour path')
     if len(intensity_G):
-        sns.histplot(intensity_G.loc[intensity_G['G'] > 0, 'G'], bins=np.logspace(1, np.log10(60000), 200), ax=axp[1], color='green', label=f'probe {PURE_G_PROBE}')
+        sns.histplot(intensity_G.loc[intensity_G['chn04'] > 0, 'chn04'], bins=np.logspace(1, np.log10(60000), 200), ax=axp[1], color='green', label=f'probe {PURE_G_PROBE}')
     axp[1].axvline(G_THRESHOLD, color='red', ls='--', lw=1.5, label=f'G_THRESHOLD={G_THRESHOLD:.0f}')
     axp[1].set_xscale('log')
     axp[1].set_yscale('log')
@@ -158,7 +156,7 @@ def run(context):
     ax0.axvline(COLOR_RELIABILITY_FLOOR, color='orange', ls=':', lw=1.5, label=f'colour floor={COLOR_RELIABILITY_FLOOR}')
     ax0.legend(fontsize=9)
     ax0.set_title(f'Intensity Sum - {_n_all:,} colour-path points (sum = R+Ye+B, G excluded)')
-    for i, channel in enumerate(['R', 'Ye', 'B', 'G']):
+    for i, channel in enumerate(['chn03', 'chn01', 'chn02', 'chn04']):
         ax = plt.subplot(gs[1, i])
         sns.histplot(intensity.loc[intensity[channel] > 0, channel], bins=300, ax=ax)
         median = intensity.loc[intensity[channel] > 0, channel].median()
@@ -170,30 +168,30 @@ def run(context):
     _initial_n = len(intensity)
     intensity = intensity[intensity['sum'] >= SUM_THRESHOLD].copy()
     print(f'  intensity sum filter (>= {SUM_THRESHOLD:.0f}): {_initial_n:,} -> {len(intensity):,} ({100 * len(intensity) / _initial_n:.1f}% kept)', flush=True)
-    intensity['Ye/A'] = intensity['SYe_c'] / intensity['csum']
-    intensity['B/A'] = intensity['SB_c'] / intensity['csum']
-    intensity['R/A'] = intensity['SR_c'] / intensity['csum']
-    intensity['G/A'] = intensity['Scaled_G'] / intensity['sum']
-    intensity = intensity[np.isfinite(intensity['G/A'])].copy()
-    intensity['G/A'] = intensity['G/A'] * np.exp(FG * intensity['Scaled_Ye'] / intensity['sum'])
-    intensity['B/A'] = intensity['B/A'] * np.exp(FB * intensity['G/A'])
-    intensity['G/A'] = np.arcsinh(intensity['G/A'] / ARCSINH_COFACTOR)
-    intensity['sum_scale'] = intensity['R/A'] + intensity['Ye/A'] + intensity['B/A']
-    intensity['R/A'] = intensity['R/A'] / intensity['sum_scale']
-    intensity['Ye/A'] = intensity['Ye/A'] / intensity['sum_scale']
-    intensity['B/A'] = intensity['B/A'] / intensity['sum_scale']
+    intensity['chn01/A'] = intensity['corrected_chn01'] / intensity['csum']
+    intensity['chn02/A'] = intensity['corrected_chn02'] / intensity['csum']
+    intensity['chn03/A'] = intensity['corrected_chn03'] / intensity['csum']
+    intensity['chn04/A'] = intensity['scaled_chn04'] / intensity['sum']
+    intensity = intensity[np.isfinite(intensity['chn04/A'])].copy()
+    intensity['chn04/A'] = intensity['chn04/A'] * np.exp(FG * intensity['scaled_chn01'] / intensity['sum'])
+    intensity['chn02/A'] = intensity['chn02/A'] * np.exp(FB * intensity['chn04/A'])
+    intensity['chn04/A'] = np.arcsinh(intensity['chn04/A'] / ARCSINH_COFACTOR)
+    intensity['sum_scale'] = intensity['chn03/A'] + intensity['chn01/A'] + intensity['chn02/A']
+    intensity['chn03/A'] = intensity['chn03/A'] / intensity['sum_scale']
+    intensity['chn01/A'] = intensity['chn01/A'] / intensity['sum_scale']
+    intensity['chn02/A'] = intensity['chn02/A'] / intensity['sum_scale']
     CD_1_proj = np.array([[-np.sqrt(2) / 2], [np.sqrt(2) / 2], [0]])
     CD_2_proj = np.array([[-1 / 2], [-1 / 2], [np.sqrt(2) / 2]])
     RYB_xy_transform = np.concatenate([CD_1_proj, CD_2_proj], axis=1)
     intensity['CD_1'] = intensity[Q_CHNS] @ CD_1_proj
     intensity['CD_2'] = intensity[Q_CHNS] @ CD_2_proj
     fig, ax = plt.subplots(ncols=1, nrows=4, figsize=(7, 5))
-    for a, col in zip(ax, ['Ye/A', 'B/A', 'R/A', 'G/A']):
+    for a, col in zip(ax, ['chn01/A', 'chn02/A', 'chn03/A', 'chn04/A']):
         a.hist(bins=100, x=intensity[col])
         a.set_yscale('log')
     plt.savefig(figure_dir / 'hist_raw.png', dpi=300, bbox_inches='tight')
     plt.close()
-    finite_mask = np.isfinite(intensity[['CD_1', 'CD_2', 'G/A']].values).all(axis=1)
+    finite_mask = np.isfinite(intensity[['CD_1', 'CD_2', 'chn04/A']].values).all(axis=1)
     intensity = intensity[finite_mask]
 
     def plot_hist_with_extrema(a, ax=None, bins=100, extrema='max', kde_kws=None):
@@ -214,28 +212,28 @@ def run(context):
     _plot_sample = intensity.sample(min(len(intensity), 200000), random_state=0)
     fig, ax = plt.subplots(ncols=1, nrows=4, figsize=(7, 7))
     plt.setp(ax, xlim=(-0.2, 1.2))
-    Y_maxima = plot_hist_with_extrema(_plot_sample['Ye/A'], ax=ax[0], extrema='max', kde_kws={'bw_adjust': 1.6})
-    B_maxima = plot_hist_with_extrema(_plot_sample['B/A'], ax=ax[1], extrema='max', kde_kws={'bw_adjust': 1})
-    R_maxima = plot_hist_with_extrema(_plot_sample['R/A'], ax=ax[2], extrema='max', kde_kws={'bw_adjust': 1})
-    plot_hist_with_extrema(_plot_sample['G/A'], ax=ax[3], extrema='min', kde_kws={'bw_adjust': 0.8})
+    Y_maxima = plot_hist_with_extrema(_plot_sample['chn01/A'], ax=ax[0], extrema='max', kde_kws={'bw_adjust': 1.6})
+    B_maxima = plot_hist_with_extrema(_plot_sample['chn02/A'], ax=ax[1], extrema='max', kde_kws={'bw_adjust': 1})
+    R_maxima = plot_hist_with_extrema(_plot_sample['chn03/A'], ax=ax[2], extrema='max', kde_kws={'bw_adjust': 1})
+    plot_hist_with_extrema(_plot_sample['chn04/A'], ax=ax[3], extrema='min', kde_kws={'bw_adjust': 0.8})
     print(f'  empirical colour maxima: Ye={[round(v, 3) for v in Y_maxima]} B={[round(v, 3) for v in B_maxima]} R={[round(v, 3) for v in R_maxima]}', flush=True)
     _fallback = []
     if len(Y_maxima) != COLOR_GRADE:
         Y_maxima = THEORY_GRID
-        _fallback.append('Ye')
+        _fallback.append('chn01')
     if len(B_maxima) != COLOR_GRADE:
         B_maxima = THEORY_GRID
-        _fallback.append('B')
+        _fallback.append('chn02')
     if len(R_maxima) != COLOR_GRADE:
         R_maxima = THEORY_GRID
-        _fallback.append('R')
+        _fallback.append('chn03')
     if _fallback:
         print(f'  KDE did not give {COLOR_GRADE} maxima for {_fallback}; using theoretical grid {THEORY_GRID} for those channels', flush=True)
     for a in ax:
         a.set_yscale('log')
     plt.savefig(figure_dir / 'hist_chn.png', dpi=300, bbox_inches='tight')
     plt.close()
-    _ga_arr = intensity['G/A'].values
+    _ga_arr = intensity['chn04/A'].values
     minima, _g_diag = choose_g_layer_cuts(_ga_arr, GLAYER)
     _g_q05, _g_q95 = (_g_diag['q_lo'], _g_diag['q_hi'])
     G_minima = _g_diag['valleys']
@@ -251,9 +249,9 @@ def run(context):
         raise RuntimeError(f'Could not find {GLAYER - 1} G-layer cut point(s); G/A q5={_g_q05:.3f} q95={_g_q95:.3f}. Inspect figures/hist_chn.png and set SG explicitly.')
     print(f'  G_layer cut points: {[round(m, 3) for m in minima]} (G/A q5={_g_q05:.3f} q95={_g_q95:.3f})', flush=True)
     minima = list(minima)
-    minima.insert(0, intensity['G/A'].min() - 0.01)
-    minima.append(intensity['G/A'].max() + 0.01)
-    intensity['G_layer'] = pd.cut(intensity['G/A'], bins=minima, labels=[_ for _ in range(len(minima) - 1)], include_lowest=True, right=False)
+    minima.insert(0, intensity['chn04/A'].min() - 0.01)
+    minima.append(intensity['chn04/A'].max() + 0.01)
+    intensity['G_layer'] = pd.cut(intensity['chn04/A'], bins=minima, labels=[_ for _ in range(len(minima) - 1)], include_lowest=True, right=False)
     _layer_counts = intensity['G_layer'].value_counts().sort_index()
     print(f'  G_layer occupancy: {dict(_layer_counts)}', flush=True)
 
@@ -274,9 +272,9 @@ def run(context):
         ax_tmp[0].set_title(f'G_layer{layer}')
         Y_max_l, B_max_l, R_max_l = (Y_maxima, B_maxima, R_maxima)
         if len(data):
-            _y = plot_hist_with_extrema(data['Ye/A'], ax=ax_tmp[0], extrema='max', kde_kws={'bw_adjust': 0.8})
-            _b = plot_hist_with_extrema(data['B/A'], ax=ax_tmp[1], extrema='max', kde_kws={'bw_adjust': 0.9})
-            _r = plot_hist_with_extrema(data['R/A'], ax=ax_tmp[2], extrema='max', kde_kws={'bw_adjust': 0.7})
+            _y = plot_hist_with_extrema(data['chn01/A'], ax=ax_tmp[0], extrema='max', kde_kws={'bw_adjust': 0.8})
+            _b = plot_hist_with_extrema(data['chn02/A'], ax=ax_tmp[1], extrema='max', kde_kws={'bw_adjust': 0.9})
+            _r = plot_hist_with_extrema(data['chn03/A'], ax=ax_tmp[2], extrema='max', kde_kws={'bw_adjust': 0.7})
             Y_max_l = _y if len(_y) == COLOR_GRADE else Y_maxima
             B_max_l = _b if len(_b) == COLOR_GRADE else B_maxima
             R_max_l = _r if len(_r) == COLOR_GRADE else R_maxima
@@ -287,13 +285,13 @@ def run(context):
             a.set_yscale('log')
     plt.savefig(figure_dir / 'hist_chn_layer.png', dpi=300, bbox_inches='tight')
     plt.close()
-    G_A_max = float(intensity['G/A'].max()) * 1.02
+    G_A_max = float(intensity['chn04/A'].max()) * 1.02
     n_cols = 2 + GLAYER
     fig, ax = plt.subplots(nrows=2, ncols=n_cols, figsize=(5 * n_cols + 2, 10))
     _scatter_sample = intensity.sample(min(len(intensity), 400000), random_state=0)
-    ax[1, 0].scatter(_scatter_sample['CD_1'], _scatter_sample['G/A'], s=s, alpha=alpha, linewidths=None)
+    ax[1, 0].scatter(_scatter_sample['CD_1'], _scatter_sample['chn04/A'], s=s, alpha=alpha, linewidths=None)
     ax[1, 0].set_ylim([-0.2, G_A_max])
-    ax[0, 1].scatter(_scatter_sample['CD_2'], _scatter_sample['G/A'], s=s, alpha=alpha, linewidths=None)
+    ax[0, 1].scatter(_scatter_sample['CD_2'], _scatter_sample['chn04/A'], s=s, alpha=alpha, linewidths=None)
     ax[0, 1].set_ylim([-0.2, G_A_max])
     ax[0, 0].scatter(_scatter_sample['CD_1'], _scatter_sample['CD_2'], s=s, alpha=alpha, linewidths=None)
     ax[0, 0].set_xlim(XRANGE)
@@ -327,7 +325,7 @@ def run(context):
         ax_hist.set_ylim(YRANGE)
     plt.savefig(figure_dir / 'ColorSpace_3view.png', dpi=300, bbox_inches='tight')
     plt.close()
-    params = {'PRISM_PANEL': PRISM_PANEL, 'GENOTYPE': GENOTYPE, 'GLAYER': GLAYER, 'COLOR_GRADE': COLOR_GRADE, 'Q_CHNS': Q_CHNS, 'Q_NUM': Q_NUM, 'XRANGE': XRANGE, 'YRANGE': YRANGE, 's': s, 'alpha': alpha, 'percentile_thre': percentile_thre, 'bins': bins, 'CD_1_proj': CD_1_proj.tolist(), 'CD_2_proj': CD_2_proj.tolist(), 'centroid_init_dict': centroid_init_dict, 'colormap': colormap, 'PANEL': PANEL, 'CLASSES': CLASSES, 'LABEL_TO_PROBE': LABEL_TO_PROBE, 'GENES': GENES, 'PURE_G_PROBE': PURE_G_PROBE, 'PURE_G_RATIO': float(PURE_G_RATIO), 'PURE_G_RATIO_CEILING': _ratio_ceiling, 'PURE_G_QUANTILE': PURE_G_QUANTILE, 'PURE_G_MARGIN': PURE_G_MARGIN, 'SG': float(SG), 'SG_origin': _sg_origin, 'SUM_THRESHOLD': float(SUM_THRESHOLD), 'G_THRESHOLD': float(G_THRESHOLD), 'CT': CT, 'FG': FG, 'FB': FB, 'ARCSINH_COFACTOR': ARCSINH_COFACTOR, 'colour_maxima': {'Ye': [float(v) for v in Y_maxima], 'B': [float(v) for v in B_maxima], 'R': [float(v) for v in R_maxima]}, 'G_layer_cuts': [float(m) for m in minima[1:-1]], 'G_kde_valleys': [float(v) for v in G_minima], 'G_modes': [float(v) for v in _g_diag['peaks']], 'channel_medians': _med, 'G_over_rawsum_median': _g_over_rawsum, 'n_detected': int(_n_all + len(intensity_G)), 'n_pure_g': int(len(intensity_G))}
+    params = {'PRISM_PANEL': PRISM_PANEL, 'GENOTYPE': GENOTYPE, 'GLAYER': GLAYER, 'COLOR_GRADE': COLOR_GRADE, 'Q_CHNS': Q_CHNS, 'Q_NUM': Q_NUM, 'XRANGE': XRANGE, 'YRANGE': YRANGE, 's': s, 'alpha': alpha, 'percentile_thre': percentile_thre, 'bins': bins, 'CD_1_proj': CD_1_proj.tolist(), 'CD_2_proj': CD_2_proj.tolist(), 'centroid_init_dict': centroid_init_dict, 'colormap': colormap, 'PANEL': PANEL, 'CLASSES': CLASSES, 'LABEL_TO_PROBE': LABEL_TO_PROBE, 'GENES': GENES, 'PURE_G_PROBE': PURE_G_PROBE, 'PURE_G_RATIO': float(PURE_G_RATIO), 'PURE_G_RATIO_CEILING': _ratio_ceiling, 'PURE_G_QUANTILE': PURE_G_QUANTILE, 'PURE_G_MARGIN': PURE_G_MARGIN, 'SG': float(SG), 'SG_origin': _sg_origin, 'SUM_THRESHOLD': float(SUM_THRESHOLD), 'G_THRESHOLD': float(G_THRESHOLD), 'CT': CT, 'FG': FG, 'FB': FB, 'ARCSINH_COFACTOR': ARCSINH_COFACTOR, 'colour_maxima': {'chn01': [float(v) for v in Y_maxima], 'chn02': [float(v) for v in B_maxima], 'chn03': [float(v) for v in R_maxima]}, 'G_layer_cuts': [float(m) for m in minima[1:-1]], 'G_kde_valleys': [float(v) for v in G_minima], 'G_modes': [float(v) for v in _g_diag['peaks']], 'channel_medians': _med, 'G_over_rawsum_median': _g_over_rawsum, 'n_detected': int(_n_all + len(intensity_G)), 'n_pure_g': int(len(intensity_G))}
     with open(work_dir / 'params.yaml', 'w') as f:
         params['confidence_threshold'] = context.options.get('confidence_threshold', 0.8)
         yaml.safe_dump(plain(params), f, sort_keys=False)

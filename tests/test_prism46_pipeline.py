@@ -23,11 +23,11 @@ def synthetic_readout(seed=0, per_probe=400):
         total = r + y + bi
         g = gi * np.exp(-.6 * y / total)
         b = bi * np.exp(-.05 * 3 * gi / total) + .25 * g
-        rows.append(pd.DataFrame({'probe_truth': probe, 'r01_ex628': r,
-                                  'r01_ex586': y, 'r01_ex531': g, 'r01_ex485': b}))
+        rows.append(pd.DataFrame({'probe_truth': probe, 'chn03': r,
+                                  'chn01': y, 'chn04': g, 'chn02': b}))
     rows.append(pd.DataFrame({'probe_truth': np.zeros(3000, dtype=int),
                              **{c: rng.uniform(5, 90, 3000) for c in
-                                ('r01_ex628','r01_ex586','r01_ex531','r01_ex485')}}))
+                                ('chn03','chn01','chn04','chn02')}}))
     frame = pd.concat(rows, ignore_index=True)
     frame['index'] = np.arange(len(frame))
     frame['Y'] = rng.integers(0, 4000, len(frame))
@@ -41,7 +41,7 @@ def prepare_run(base, run_id, omit46):
     (run / 'stitched').mkdir()
     frame = synthetic_readout()
     frame[['index','Y','X']].to_csv(rd/'position.csv', index=False)
-    frame[['index','r01_ex628','r01_ex586','r01_ex531','r01_ex485']].to_csv(rd/'intensity.csv', index=False)
+    frame[['index','chn03','chn01','chn04','chn02']].to_csv(rd/'intensity.csv', index=False)
     (rd/'readout_params.yaml').write_text('fixture: synthetic\n')
     imwrite(run/'stitched/cyc_1_cy3.tif', np.zeros((4000,4000), dtype=np.uint16))
     panel=[]
@@ -130,11 +130,12 @@ def test_source_change_records_both_identities_before_refusing(tmp_path, monkeyp
     from prism.readout import spot_detection
     monkeypatch.setattr(spot_detection,'_get_spotiflow_model',lambda **kwargs:None)
     monkeypatch.setattr(reader,'DETECTION_MODEL_PATH',str(Path(ctx.config['detector_model_dir']).resolve()))
-    for name in driver.OUTPUTS['readout']:(rd/name).unlink(missing_ok=True)
+    for name in driver.outputs_for(ctx, 'readout'):(rd/name).unlink(missing_ok=True)
     identities=iter([{'generation':'before'},{'generation':'after'}])
     monkeypatch.setattr(driver,'identity',lambda *a:next(identities))
     monkeypatch.setattr(reader,'load_config',lambda *a:None)
     monkeypatch.setattr(reader,'BASE_DIR',tmp_path)
+    monkeypatch.setattr(reader,'CHANNELS',['chn01','chn02','chn03','chn04'])
     monkeypatch.setattr(reader,'main',lambda *a:None)
     monkeypatch.setattr(driver,'validate_readout',lambda *a:None)
     with pytest.raises(RuntimeError,match='changed during stage'):
@@ -156,7 +157,7 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
     from prism.readout import spot_detection
     monkeypatch.setattr(spot_detection,'_get_spotiflow_model',lambda **kwargs:None)
     monkeypatch.setattr(reader,'DETECTION_MODEL_PATH',str(Path(ctx.config['detector_model_dir']).resolve()))
-    for name in driver.OUTPUTS['readout']:(rd/name).unlink(missing_ok=True)
+    for name in driver.outputs_for(ctx, 'readout'):(rd/name).unlink(missing_ok=True)
     calls=[]
     def identity(*args):
         calls.append(True)
@@ -164,7 +165,7 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
         return {'recipe':'fixed'}
     def write(*args):
         from prism.qc import generate_readout_qc
-        columns=['r01_ex628','r01_ex586','r01_ex531','r01_ex485']
+        columns=['chn03','chn01','chn04','chn02']
         positions=frame[['index','Y','X']];values=frame[['index',*columns]]
         positions.to_csv(rd/'position.csv',index=False);values.to_csv(rd/'intensity.csv',index=False)
         (rd/'readout_params.yaml').write_text(yaml.safe_dump({'n_spots':len(frame)}))
@@ -173,6 +174,7 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
     monkeypatch.setattr(driver,'identity',identity)
     monkeypatch.setattr(reader,'load_config',lambda *a:None)
     monkeypatch.setattr(reader,'BASE_DIR',tmp_path)
+    monkeypatch.setattr(reader,'CHANNELS',['chn01','chn02','chn03','chn04'])
     monkeypatch.setattr(reader,'main',write)
     monkeypatch.setattr(driver,'validate_readout',forbidden)
     driver.execute(ctx,'readout')

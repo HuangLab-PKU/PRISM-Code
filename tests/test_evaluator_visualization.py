@@ -9,7 +9,7 @@ import pytest
 from prism.gene_calling.evaluator import ClassificationEvaluator
 
 
-REQUIRED = ["color_dim_1", "color_dim_2", "ch3/A", "G_layer"]
+REQUIRED = ["color_dim_1", "color_dim_2", "chn04/A", "G_layer"]
 
 
 def _evaluator():
@@ -40,7 +40,7 @@ def test_error_lists_every_missing_column():
         _evaluator()._preprocess_for_visualization(data)
 
     message = str(excinfo.value)
-    for col in ["color_dim_2", "ch3/A", "G_layer"]:
+    for col in ["color_dim_2", "chn04/A", "G_layer"]:
         assert col in message
 
 

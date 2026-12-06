@@ -87,7 +87,7 @@ After activating the environment, run scripts from the repository root:
 
 ```bash
 python scripts/readout.py <RUN_ID>
-python scripts/gene_calling.py
+python -m prism.pipeline --config run.yaml
 python scripts/segment_dapi.py <RUN_ID>
 ```
 

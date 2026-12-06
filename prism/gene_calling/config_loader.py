@@ -194,7 +194,7 @@ def get_default_gene_calling_config() -> Dict[str, Any]:
     return {
         "data": {
             "input_format": {
-                "intensity_columns": ["ch1", "ch2", "ch3", "ch4"],
+                "intensity_columns": ["chn03", "chn01", "chn04", "chn02"],
                 "coordinate_columns": ["Y", "X"],
             },
             "output": {

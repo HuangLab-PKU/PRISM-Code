@@ -1,0 +1,42 @@
+# PRISM pipeline consolidation
+
+Target: retain exp20 PRISM46 numerical behaviour and make one supported route from stitched images or imported raw spots through calling and QC. Preserve the pinned NBT release and existing run receipts.
+
+## Prior PRs and issues
+
+- [x] #1 and #2 established the package and dependencies. #3 is the pinned publication snapshot. #4 is the public post-stitch scope and dependency guide.
+- [x] #6 added standalone TIFF-plane, OME-TIFF and OME-Zarr input. Keep its readout and segmentation coverage.
+- [x] #8 fixed config composition, separated filenames from table names and prohibited fabricated colour-space plots. Keep those safeguards. Issue #7 requires a complete raw-import to calling contract across dialects.
+- [x] #9 added standard mappings, density and optional PR31/VIS model settings. #10 overlaps with #9 and adds the logs/archive layout. The integration branch contains #9 and the layout delta of #10, with original model defaults. Integrated baseline: 123 passed, 3 optional skips.
+- [x] Issue #5: the GMM CLI completes with PoSTcode, torch and pyro imports blocked. Explicit PoSTcode selection reports the missing optional dependency.
+
+## Implementation order and checks
+
+1. [x] Channel identity and acquisition profiles. Logical chn01–chnNN
+   reference the recorded optical setup and explicitly ordered decoding axes.
+   A reusable acquisition profile supplies the instrument, light source,
+   filters, dye and display RGB. Import copies raw data into canonical tables.
+2. [x] Common automatic CLI. PRISM30 codebook GMM, PRISM31 and PRISM46 share
+   orchestration, QC and receipts. VIS retains its separate five-bit numerical
+   recipe and the shared command dispatches it to the optional PoSTcode backend.
+   PRISM64 is a separate explicit 21 × 3 + 1 codebook profile.
+3. [x] Mapping and directories. One mapping per method, standard spot IDs,
+   position, target and probability. Readout contains the delivered tables,
+   logs hold receipts, and archive retains fitting intermediates.
+4. [x] Manual choice. The separate browser editor exported a gate on an actual
+   raster. Applying it selected 7,654 points in a separate manual mapping.
+   Unit tests reject overlap and source drift. The editor rendered at desktop
+   and phone widths with no console errors.
+5. [x] Bounded real-data replay. Two independent runs on the same 40,000
+   recent PRISM46 raw spots gave 30,471 identical mapping rows and six
+   byte-identical gate PNGs. A 40,000-spot public embryo sample passed the
+   PRISM30 ingest, fit, annotate and validation stages. These compare technical
+   output and do not establish biological equivalence to a manual assignment.
+6. [ ] PRISM64 biological and historical qualification. The synthetic fixture
+   verifies the 64 codewords and missing posterior on the physically separate
+   pure-layer calls. Historical runs use more than one optical recipe and
+   threshold. Bind the selected run's actual calibration to its acquisition
+   profile before qualifying the new automatic fit on it.
+7. [ ] Release disposition. Preserve the NBT tag. The integrated candidate
+   replaces the overlapping #9/#10 changes once reviewed and links the two
+   issue fixes. A GitHub merge or tagged release is recorded independently.

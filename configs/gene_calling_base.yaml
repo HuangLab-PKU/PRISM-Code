@@ -11,10 +11,10 @@
 # estimate the matrix from pure-color / mixed-color calibration experiments.
 channel_correction:
   channels:
-    r01_ex628: {fluorophore: r01_Cy5,   excitation_nm: 628, emission_nm: 670, role: color}
-    r01_ex586: {fluorophore: r01_TxRed, excitation_nm: 586, emission_nm: 615, role: color}
-    r01_ex531: {fluorophore: r01_Cy3,   excitation_nm: 531, emission_nm: 550, role: layer}
-    r01_ex485: {fluorophore: r01_FAM,   excitation_nm: 485, emission_nm: 520, role: color}
+    chn03: {fluorophore: chn03,   excitation_nm: 628, emission_nm: 670, role: color}
+    chn01: {fluorophore: chn01, excitation_nm: 586, emission_nm: 615, role: color}
+    chn04: {fluorophore: chn04,   excitation_nm: 531, emission_nm: 550, role: layer}
+    chn02: {fluorophore: chn02,   excitation_nm: 485, emission_nm: 520, role: color}
 
   # 4x4 unmixing matrix: corrected = raw @ M^T  (column order follows channels above)
   transform_matrix:

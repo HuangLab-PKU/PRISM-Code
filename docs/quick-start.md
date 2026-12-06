@@ -12,32 +12,15 @@ Install the package first — see the [Installation Guide](installation.md). All
 
 **Workflow Steps:**
 
-1. **Spot Detection / Readout** — edit `base_dir` (and, if needed, `channel_files`) in `configs/readout.yaml`, then run:
+1. Prepare an acquisition profile and a run config. See [Run PRISM](run-pipeline.md) for examples from stitched images or existing raw spot tables.
+2. Run the configured workflow.
+
    ```bash
-   python scripts/readout.py <RUN_ID>
+   python -m prism.pipeline --config run.yaml
    ```
-   Outputs `readout/position.csv` and `readout/intensity.csv`.
 
-2. **Gene Calling** — set `BASE_DIR` and `RUN_ID` at the top of `scripts/gene_calling.py` (or pass a config file), then run:
-   ```bash
-   python scripts/gene_calling.py
-   ```
-   Outputs `readout/mapping.csv` (gene assignments + confidence) and `readout/intensity_corrected.csv`. The default method is GMM / codebook-GMM.
-   For an interactive walkthrough, use `notebooks/readout_gene_calling_2D.ipynb` or `notebooks/gene_calling_GMM.ipynb`.
-
-3. **Cell Segmentation** — segment nuclei from the DAPI channel:
-   ```bash
-   python scripts/segment_dapi.py <RUN_ID>
-   ```
-   Outputs nucleus centroids (`segmented/dapi_centroids.csv`) and a label image.
-
-4. **Cell-by-gene matrix & cell typing** — assign RNA spots (`mapping.csv`) to their nearest nucleus and build the expression matrix in `notebooks/cell_typing_and_analysis.ipynb`.
-
-**Expected Outputs:**
-- `readout/position.csv`, `readout/intensity.csv`: detected RNA spots (coordinates + per-channel intensities)
-- `readout/mapping.csv`: spots with gene assignments and confidence
-- `segmented/dapi_centroids.csv`: nucleus centroids
-- cell-by-gene expression matrix: built in the cell-typing notebook
+   Readout, per-spot mapping and QC appear in `readout/`. The GMM mapping is `readout/mapping_gmm.csv`. Use the [manual gating option](manual_gating.md) when you need to draw polygons on the colour-space plots.
+3. Use [the segmentation and downstream steps](detailed-usage.md) for DAPI nuclei and cell-by-gene analysis.
 
 ## Option B: Start from Raw Unstitched Images (Full Pipeline)
 

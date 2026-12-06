@@ -12,6 +12,7 @@ from sklearn.mixture import GaussianMixture
 import logging
 import time
 
+from prism.channels import require_prism_channels
 from ..base import ClassificationResult
 
 logger = logging.getLogger(__name__)
@@ -77,25 +78,13 @@ class GMMMethod:
         This method focuses on GMM-specific transformations.
 
         Args:
-            data: Intensity data with columns ['ch1', 'ch2', 'ch3', 'ch4'] (from spot detection)
+            data: Intensity data with columns ['chn03', 'chn01', 'chn04', 'chn02'] (from spot detection)
 
         Returns:
             Preprocessed data with additional computed columns
         """
-        if not self._validate_data(data):
-            raise ValueError("Input data missing required channels")
-
+        require_prism_channels(data.columns)
         processed = data.copy()
-
-        # Ensure we have standard ch1-ch4 channel names (from spot detection)
-        # If data already has ch1-ch4, use them directly
-        # Ensure data has standard ch1-ch4 naming
-        required_channels = ["ch1", "ch2", "ch3", "ch4"]
-        missing_channels = [
-            col for col in required_channels if col not in processed.columns
-        ]
-        if missing_channels:
-            raise ValueError(f"Missing required channels: {missing_channels}")
 
         # Step 1: Calculate sum and ratios (skip crosstalk and scaling - already done)
         processed = self._calculate_ratios(processed)
@@ -106,7 +95,7 @@ class GMMMethod:
         # Step 3: Calculate projection coordinates
         processed = self._calculate_projections(processed)
 
-        # Step 4: Assign G layers based on ch4/A distribution
+        # Step 4: Assign G layers based on chn02/A distribution
         processed = self._assign_g_layers(processed)
 
         return processed
@@ -202,11 +191,11 @@ class GMMMethod:
                 f"_fit_layered_gmm completed, model keys: {list(self.model.keys()) if isinstance(self.model, dict) else 'not dict'}"
             )
         else:
-            # Single 30-component GMM on 4D ratios (using ch1/ch2/ch4 and layer ch3)
+            # Single 30-component GMM on 4D ratios (using chn03/chn01/chn02 and layer chn04)
             logger.info("About to call _fit_single_gmm (4D ratios)")
-            ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]
+            ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]
             if self.include_g_channel:
-                ratio_cols.append("ch3/A")
+                ratio_cols.append("chn04/A")
             ratio_matrix = processed_data[ratio_cols].values
             # Append a synthetic special-class centroid near [0,0,0, high] by augmenting training set with a small cluster if desired
             # We avoid data duplication; instead, we rely on initial kmeans to discover it. If needed we can seed means later.
@@ -237,15 +226,15 @@ class GMMMethod:
         # Preprocess data
         processed_data = self.preprocess(data)
 
-        # Handle special case: sum=0 but G>0 (ch3>0)
+        # Handle special case: sum=0 but G>0 (chn04>0)
         # If using 4D single-GMM and include_special_in_gmm=True, we do NOT peel them off;
-        # they will naturally form a cluster near [0,0,0, cap(ch3/A)]. Otherwise, assign special label.
-        special_mask = (processed_data["sum"] < 1.0) & (processed_data["ch3"] > 0)
+        # they will naturally form a cluster near [0,0,0, cap(chn04/A)]. Otherwise, assign special label.
+        special_mask = (processed_data["sum"] < 1.0) & (processed_data["chn04"] > 0)
         n_special = special_mask.sum()
 
         if n_special > 0 and not (self.use_4d_ratios_only and self.include_special_in_gmm):
             logger.info(
-                f"Found {n_special} points with sum=0 but ch3>0, assigning to PRISMpanel + 1"
+                f"Found {n_special} points with sum=0 but chn04>0, assigning to PRISMpanel + 1"
             )
             # Calculate total number of PRISM panels (assuming 15 per layer, 2 layers = 30 total)
             total_prism_panels = self.num_per_layer * self.g_layer_num
@@ -274,9 +263,9 @@ class GMMMethod:
                     )
                 else:
                     logger.info("Using single GMM prediction for normal points (4D ratios)")
-                    ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]
+                    ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]
                     if self.include_g_channel:
-                        ratio_cols.append("ch3/A")
+                        ratio_cols.append("chn04/A")
                     ratio_matrix = processed_data.loc[normal_mask, ratio_cols].values
                     ratio_matrix = np.nan_to_num(ratio_matrix, nan=0.0, posinf=1e6, neginf=-1e6)
                     normal_labels, normal_probs, centroids = self._predict_single_gmm(
@@ -300,9 +289,9 @@ class GMMMethod:
                 )
             else:
                 logger.info("Using single GMM prediction (4D ratios)")
-                ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]
+                ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]
                 if self.include_g_channel:
-                    ratio_cols.append("ch3/A")
+                    ratio_cols.append("chn04/A")
                 ratio_matrix = processed_data[ratio_cols].values
                 ratio_matrix = np.nan_to_num(ratio_matrix, nan=0.0, posinf=1e6, neginf=-1e6)
                 labels, probabilities, centroids = self._predict_single_gmm(ratio_matrix)
@@ -331,8 +320,8 @@ class GMMMethod:
 
     def _validate_data(self, data: pd.DataFrame) -> bool:
         """Validate input data has required channels."""
-        # Check for standard ch1-ch4 channel names (from spot detection)
-        standard_channels = ["ch1", "ch2", "ch3", "ch4"]
+        # Check for standard chn03-chn02 channel names (from spot detection)
+        standard_channels = ["chn03", "chn01", "chn04", "chn02"]
         has_standard_channels = all(col in data.columns for col in standard_channels)
 
         # Also support legacy PRISM channel names for backward compatibility
@@ -342,28 +331,28 @@ class GMMMethod:
         return has_standard_channels or has_prism_channels
 
     def _calculate_ratios(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Calculate channel ratios and sum using standard ch1-ch4 naming."""
-        # Use standard ch1-ch4 naming system (like spot detection)
-        # ch1: Cy5 (670nm), ch2: TxRed (615nm), ch3: Cy3 (550nm), ch4: FAM (520nm)
-        # ch3 is the layering channel (G), ch1/ch2/ch4 are the color channels
+        """Calculate channel ratios and sum using standard chn03-chn02 naming."""
+        # Use standard chn03-chn02 naming system (like spot detection)
+        # chn03: Cy5 (670nm), chn01: TxRed (615nm), chn04: Cy3 (550nm), chn02: FAM (520nm)
+        # chn04 is the layering channel (G), chn03/chn01/chn02 are the color channels
 
-        # Calculate sum using only color channels (excluding layering channel ch3)
-        data["sum"] = data["ch1"] + data["ch2"] + data["ch4"]
+        # Calculate sum using only color channels (excluding layering channel chn04)
+        data["sum"] = data["chn03"] + data["chn01"] + data["chn02"]
 
-        # Calculate ratios using standard ch1-ch4 naming
-        data["ch1/A"] = data["ch1"] / data["sum"]
-        data["ch2/A"] = data["ch2"] / data["sum"]
-        data["ch3/A"] = data["ch3"] / data["sum"]  # Layering channel ratio
-        data["ch4/A"] = data["ch4"] / data["sum"]
+        # Calculate ratios using standard chn03-chn02 naming
+        data["chn03/A"] = data["chn03"] / data["sum"]
+        data["chn01/A"] = data["chn01"] / data["sum"]
+        data["chn04/A"] = data["chn04"] / data["sum"]  # Layering channel ratio
+        data["chn02/A"] = data["chn02"] / data["sum"]
 
-        # Cap ch3/A ratio (layering channel) to reasonable range
-        data.loc[data["ch3/A"] > 5, "ch3/A"] = 5
+        # Cap chn04/A ratio (layering channel) to reasonable range
+        data.loc[data["chn04/A"] > 5, "chn04/A"] = 5
 
         return data
 
     def _apply_gaussian_blur(self, data: pd.DataFrame) -> pd.DataFrame:
         """Apply Gaussian noise to boundary points."""
-        ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]  # Color channels only
+        ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]  # Color channels only
 
         # Add noise to zero values (color channels)
         for col in ratio_cols:
@@ -381,31 +370,31 @@ class GMMMethod:
                 )
                 data.loc[boundary_mask, col] = 1 + noise
 
-        # Add slight noise at zero for layering channel ch3/A (no boundary-1 noise)
-        if "ch3/A" in data.columns:
-            g_zero_mask = data["ch3/A"] == 0
+        # Add slight noise at zero for layering channel chn04/A (no boundary-1 noise)
+        if "chn04/A" in data.columns:
+            g_zero_mask = data["chn04/A"] == 0
             if g_zero_mask.any():
                 noise = np.random.normal(0, self.gaussian_noise_scale * 0.5, g_zero_mask.sum())
-                data.loc[g_zero_mask, "ch3/A"] = noise
+                data.loc[g_zero_mask, "chn04/A"] = noise
             # ensure bounds after noise
-            data["ch3/A"] = np.clip(data["ch3/A"].astype(float), 0.0, 5.0)
+            data["chn04/A"] = np.clip(data["chn04/A"].astype(float), 0.0, 5.0)
 
         return data
 
     def _calculate_projections(self, data: pd.DataFrame) -> pd.DataFrame:
         """Calculate 2D projections for visualization."""
-        # Define projection vectors (legacy geometry) but using unified order [ch1/A, ch2/A, ch4/A]
-        # Legacy order was [ch2/A, ch4/A, ch1/A] with:
+        # Define projection vectors (legacy geometry) but using unified order [chn03/A, chn01/A, chn02/A]
+        # Legacy order was [chn01/A, chn02/A, chn03/A] with:
         #   color_dim_1_proj_old = [-sqrt(2)/2, +sqrt(2)/2, 0]
         #   color_dim_2_proj_old = [-1/2, -1/2, +sqrt(2)/2]
-        # Reorder to new order [ch1, ch2, ch4] i.e., indices [2, 0, 1] from old:
+        # Reorder to new order [chn03, chn01, chn02] i.e., indices [2, 0, 1] from old:
         #   color_dim_1_proj_new = [0, -sqrt(2)/2, +sqrt(2)/2]
         #   color_dim_2_proj_new = [ +sqrt(2)/2, -1/2, -1/2 ]
         color_dim_1_proj = np.array([[0.0], [-np.sqrt(2) / 2], [np.sqrt(2) / 2]])
         color_dim_2_proj = np.array([[np.sqrt(2) / 2], [-1 / 2], [-1 / 2]])
 
         # Calculate projections using unified channel order
-        Q_CHNS = ["ch1/A", "ch2/A", "ch4/A"]
+        Q_CHNS = ["chn03/A", "chn01/A", "chn02/A"]
 
         # Ensure all required ratio columns exist
         if not all(col in data.columns for col in Q_CHNS):
@@ -418,22 +407,22 @@ class GMMMethod:
         return data
 
     def _assign_g_layers(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Assign G layers based on ch3/A distribution (layering channel)."""
+        """Assign G layers based on chn04/A distribution (layering channel)."""
         if self.g_layer_num <= 1:
             data["G_layer"] = 0
             return data
 
-        # Find ch3/A minima for layer boundaries (similar to legacy code)
+        # Find chn04/A minima for layer boundaries (similar to legacy code)
         from scipy import stats
         from scipy.signal import find_peaks
 
-        # Get ch3/A values for layering (only non-zero values for better KDE)
-        ch3_a_values = data[data["ch3/A"] > 0]["ch3/A"].values
+        # Get chn04/A values for layering (only non-zero values for better KDE)
+        ch3_a_values = data[data["chn04/A"] > 0]["chn04/A"].values
 
         if len(ch3_a_values) == 0:
             # If no non-zero values, assign all to layer 0
             data["G_layer"] = 0
-            logger.info("No non-zero ch3/A values found, assigning all to layer 0")
+            logger.info("No non-zero chn04/A values found, assigning all to layer 0")
             return data
 
         # Use kernel density estimation to find minima
@@ -461,7 +450,7 @@ class GMMMethod:
 
             # Assign layers using pd.cut
             data["G_layer"] = pd.cut(
-                data["ch3/A"],
+                data["chn04/A"],
                 bins=bin_edges,
                 labels=list(range(len(bin_edges) - 1)),
                 include_lowest=True,
@@ -470,11 +459,11 @@ class GMMMethod:
         else:
             # If no minima found, try a simpler approach
             # Use percentile-based splitting
-            non_zero_values = data[data["ch3/A"] > 0]["ch3/A"]
+            non_zero_values = data[data["chn04/A"] > 0]["chn04/A"]
             if len(non_zero_values) > 0:
                 median_val = non_zero_values.median()
                 data["G_layer"] = 0  # Default to layer 0
-                data.loc[data["ch3/A"] > median_val, "G_layer"] = 1
+                data.loc[data["chn04/A"] > median_val, "G_layer"] = 1
             else:
                 data["G_layer"] = 0
 
@@ -486,9 +475,9 @@ class GMMMethod:
 
     def _extract_ratio_features(self, data: pd.DataFrame) -> np.ndarray:
         """Extract channel ratio features."""
-        ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]  # Color channels
+        ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]  # Color channels
         if self.include_g_channel:
-            ratio_cols.append("ch3/A")  # Layering channel
+            ratio_cols.append("chn04/A")  # Layering channel
         return data[ratio_cols].values
 
     def _extract_projection_features(self, data: pd.DataFrame) -> np.ndarray:
@@ -506,7 +495,7 @@ class GMMMethod:
         features.append(np.log1p(data["sum"]).values.reshape(-1, 1))
 
         # Individual channel intensities
-        for channel in ["ch1", "ch2", "ch3", "ch4"]:
+        for channel in ["chn03", "chn01", "chn04", "chn02"]:
             if channel in data.columns:
                 features.append(data[channel].values.reshape(-1, 1))
 
@@ -521,14 +510,14 @@ class GMMMethod:
         features = []
 
         # Ratio statistics (color channels)
-        ratio_cols = ["ch1/A", "ch2/A", "ch4/A"]
+        ratio_cols = ["chn03/A", "chn01/A", "chn02/A"]
         for col in ratio_cols:
             features.append(data[col].values.reshape(-1, 1))
 
         # Cross-ratios (color channels)
-        features.append((data["ch1/A"] / (data["ch2/A"] + 1e-8)).values.reshape(-1, 1))
-        features.append((data["ch4/A"] / (data["ch1/A"] + 1e-8)).values.reshape(-1, 1))
-        features.append((data["ch2/A"] / (data["ch4/A"] + 1e-8)).values.reshape(-1, 1))
+        features.append((data["chn03/A"] / (data["chn01/A"] + 1e-8)).values.reshape(-1, 1))
+        features.append((data["chn02/A"] / (data["chn03/A"] + 1e-8)).values.reshape(-1, 1))
+        features.append((data["chn01/A"] / (data["chn02/A"] + 1e-8)).values.reshape(-1, 1))
 
         return (
             np.column_stack(features)
@@ -607,10 +596,10 @@ class GMMMethod:
 
         means_init = None
         if self.use_4d_ratios_only:
-            # Build deterministic means_init similar to layered case: color plane (15) × ch3 layers (layer_grade)
-            # features expected shape: (N, 4) with order [ch1/A, ch2/A, ch4/A, ch3/A]
+            # Build deterministic means_init similar to layered case: color plane (15) × chn04 layers (layer_grade)
+            # features expected shape: (N, 4) with order [chn03/A, chn01/A, chn02/A, chn04/A]
 
-            # Find maxima for ch1/ch2/ch4 by KDE (use existing helper via pandas Series-like arrays)
+            # Find maxima for chn03/chn01/chn02 by KDE (use existing helper via pandas Series-like arrays)
             color_grade = int(getattr(self, "color_grade", 5))
             layer_grade = int(getattr(self, "layer_grade", 2))
 
@@ -648,7 +637,7 @@ class GMMMethod:
                 for (i1, i2, i4) in triplets
             ])
 
-            # ch3 layer maxima (usually near 0 and ~0.24)
+            # chn04 layer maxima (usually near 0 and ~0.24)
             try:
                 ch3_maxima = self._find_histogram_maxima(pd.Series(ch3_vals), expected_count=layer_grade, bw_adjust=0.1)
             except Exception:
@@ -664,7 +653,7 @@ class GMMMethod:
                 if layer_grade >= 2:
                     ch3_maxima = np.array([0.0, 0.3])
 
-            # Tile color means across ch3 layers to reach total_components (e.g., 15*2=30)
+            # Tile color means across chn04 layers to reach total_components (e.g., 15*2=30)
             means_4d = []
             for v in ch3_maxima:
                 tmp = np.hstack([color_means, np.full((color_means.shape[0], 1), v)])
@@ -718,23 +707,23 @@ class GMMMethod:
 
         # Calculate histogram maxima for each channel ratio (color channels)
         ch1_maxima = self._find_histogram_maxima(
-            sample_data["ch1/A"], self.color_grade, bw_adjust=0.15
+            sample_data["chn03/A"], self.color_grade, bw_adjust=0.15
         )
         ch2_maxima = self._find_histogram_maxima(
-            sample_data["ch2/A"], self.color_grade, bw_adjust=0.15
+            sample_data["chn01/A"], self.color_grade, bw_adjust=0.15
         )
         ch4_maxima = self._find_histogram_maxima(
-            sample_data["ch4/A"], self.color_grade, bw_adjust=0.15
+            sample_data["chn02/A"], self.color_grade, bw_adjust=0.15
         )
 
-        # Generate ring-spiral order directly in unified axes (i1,i2,i4) = (ch1,ch2,ch4)
+        # Generate ring-spiral order directly in unified axes (i1,i2,i4) = (chn03,chn01,chn02)
         spiral_triplets = self._ring_spiral_order_unified(self.color_grade)
 
         ratio_centroids = np.array([
             [
-                ch1_maxima[i1],  # ch1
-                ch2_maxima[i2],  # ch2
-                ch4_maxima[i4],  # ch4
+                ch1_maxima[i1],  # chn03
+                ch2_maxima[i2],  # chn01
+                ch4_maxima[i4],  # chn02
             ]
             for (i1, i2, i4) in spiral_triplets
         ])
@@ -787,7 +776,7 @@ class GMMMethod:
         return full_centroids
 
     def _ring_spiral_order_unified(self, color_grade: int):
-        """Generate ring-spiral triplet indices in unified order (ch1,ch2,ch4)."""
+        """Generate ring-spiral triplet indices in unified order (chn03,chn01,chn02)."""
         S = color_grade - 1
         order = []
         for r in range(0, S + 1):
@@ -798,9 +787,9 @@ class GMMMethod:
             if S_prime == 0:
                 ring_points.append((0, 0, 0))
             else:
-                edge_AB = [(S_prime - t, t, 0) for t in range(0, S_prime + 1)]  # ch1->ch2
-                edge_BC = [(0, S_prime - t, t) for t in range(0, S_prime + 1)]  # ch2->ch4
-                edge_CA = [(t, 0, S_prime - t) for t in range(0, S_prime + 1)]  # ch4->ch1
+                edge_AB = [(S_prime - t, t, 0) for t in range(0, S_prime + 1)]  # chn03->chn01
+                edge_BC = [(0, S_prime - t, t) for t in range(0, S_prime + 1)]  # chn01->chn02
+                edge_CA = [(t, 0, S_prime - t) for t in range(0, S_prime + 1)]  # chn02->chn03
                 seq = edge_AB + edge_BC + edge_CA
                 seen = set()
                 for p in seq:
@@ -1024,9 +1013,9 @@ class GMMMethod:
         names = []
 
         if "ratios" in self.feature_types:
-            ratio_names = ["ch1/A", "ch2/A", "ch4/A"]  # Color channels
+            ratio_names = ["chn03/A", "chn01/A", "chn02/A"]  # Color channels
             if self.include_g_channel:
-                ratio_names.append("ch3/A")  # Layering channel
+                ratio_names.append("chn04/A")  # Layering channel
             names.extend(ratio_names)
 
         if "projections" in self.feature_types:
@@ -1034,12 +1023,12 @@ class GMMMethod:
 
         if "intensity_features" in self.feature_types:
             names.extend(["sum", "log_sum"])
-            for channel in ["ch1", "ch2", "ch3", "ch4"]:
+            for channel in ["chn03", "chn01", "chn04", "chn02"]:
                 names.append(f"{channel}")
 
         if "statistical_features" in self.feature_types:
-            names.extend(["ch1/A", "ch2/A", "ch4/A"])  # Color channels
-            names.extend(["ch1/ch2_ratio", "ch4/ch1_ratio", "ch2/ch4_ratio"])
+            names.extend(["chn03/A", "chn01/A", "chn02/A"])  # Color channels
+            names.extend(["chn03/ch2_ratio", "chn02/ch1_ratio", "chn01/ch4_ratio"])
 
         return names
 

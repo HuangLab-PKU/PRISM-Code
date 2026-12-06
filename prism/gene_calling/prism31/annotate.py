@@ -165,7 +165,7 @@ def run(context):
     plt.tight_layout()
     plt.savefig(figure_dir / 'spatial_genes.png', dpi=200, bbox_inches='tight')
     plt.close()
-    out_cols = [c for c in ('index', 'Y', 'X', 'gene', 'probe', 'label', 'confidence', 'G_layer', 'sum', 'R', 'Ye', 'G', 'B') if c in called.columns]
+    out_cols = [c for c in ('index', 'Y', 'X', 'gene', 'probe', 'label', 'confidence', 'G_layer', 'sum', 'chn03', 'chn01', 'chn04', 'chn02') if c in called.columns]
     called[out_cols].rename(columns={'gene': 'Gene', 'confidence': 'Probability'}).to_csv(read_dir / 'mapping_gmm.csv', index=False)
     print(f'\n  wrote mapping_gmm.csv ({len(called):,} calls)')
     _counts = np.array([per_probe[code_tag(p)]['n_spots'] for p in probes], dtype=float)
