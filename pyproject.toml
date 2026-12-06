@@ -53,7 +53,6 @@ mosaic = ["zarr", "imagecodecs"]                   # read stitched/mosaic.ome.ti
 postcode = ["torch", "pyro-ppl"]
 stardist-tf = ["tensorflow==2.10.1", "stardist"]
 cellpose = ["cellpose"]
-gui = ["PySimpleGUI"]
 test = ["pytest"]
 
 [project.urls]
@@ -65,7 +64,7 @@ Publication = "https://doi.org/10.1038/s41587-025-02883-7"
 include = ["prism*"]
 
 [tool.setuptools.package-data]
-prism = ["gate_editor.html"]
+prism = ["gate_editor.html", "gate_editor.js"]
 
 [tool.pytest.ini_options]
 # Without an explicit testpaths, collection walks the repo and picks up the

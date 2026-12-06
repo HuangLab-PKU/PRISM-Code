@@ -108,6 +108,26 @@ def test_ingress_rejects_transformed_channel_without_touching_source(tmp_path):
     assert not (load_context(config_path).read_dir / "intensity.csv").exists()
 
 
+def test_default_run_rejects_changed_predecessor_output(tmp_path):
+    config, _, _ = prepare(tmp_path, 30)
+    main(["--config", str(config), "--stage", "readout"])
+    ctx = load_context(config)
+    with (ctx.read_dir / "intensity.csv").open("a") as stream:
+        stream.write("\n")
+    with pytest.raises(ValueError, match="predecessor readout.*drift"):
+        main(["--config", str(config), "--stage", "gmm"])
+
+
+def test_prism30_rejects_duplicate_codewords_before_fit(tmp_path):
+    config, _, _ = prepare(tmp_path, 30)
+    codebook = pd.read_csv(tmp_path / "codes.csv")
+    codebook.loc[1, list(PRISM_CHANNELS)] = codebook.loc[0, list(PRISM_CHANNELS)]
+    codebook.to_csv(tmp_path / "codes.csv", index=False)
+    main(["--config", str(config), "--stage", "readout"])
+    with pytest.raises(ValueError, match="distinct, valid integer grade words"):
+        main(["--config", str(config), "--stage", "gmm"])
+
+
 def test_gmm_cli_when_optional_imports_are_blocked(tmp_path):
     config, _, _ = prepare(tmp_path, 30)
     check = """

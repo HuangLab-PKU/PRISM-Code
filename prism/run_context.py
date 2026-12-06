@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import hashlib
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -55,6 +56,9 @@ class RunContext:
     readout_config_dir: Path | None
     acquisition: dict | None
     acquisition_path: Path | None
+    acquisition_sha256: str | None
+    config_sha256: str
+    panel_sha256: str
 
     @property
     def channel_manifest(self):
@@ -67,12 +71,6 @@ class RunContext:
             "acquisition": self.acquisition,
             "acquisition_sha256": self.acquisition_sha256,
         }
-
-    @property
-    def acquisition_sha256(self):
-        if self.acquisition_path:
-            return hashlib.sha256(self.acquisition_path.read_bytes()).hexdigest()
-        return None
 
     def resolve(self, value):
         path = Path(value)
@@ -93,7 +91,8 @@ class RunContext:
 
 def load_context(config_path):
     path = Path(config_path).resolve()
-    config = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    config_bytes = path.read_bytes()
+    config = yaml.safe_load(config_bytes.decode("utf-8-sig"))
     if not isinstance(config, dict) or config.get("schema") not in {"prism_run_v1", "prism_run_v2"}:
         raise ValueError("Expected schema prism_run_v1 or prism_run_v2")
     profile = PROFILES.get(config.get("profile"))
@@ -101,11 +100,14 @@ def load_context(config_path):
         raise ValueError(f"Declare a supported profile: {', '.join(PROFILES)}")
     acquisition_path = None
     acquisition = None
+    acquisition_hash = None
     if profile.implementation == "prism64" and config["schema"] != "prism_run_v2":
         raise ValueError("PRISM64 requires an explicit acquisition and calibration profile")
     if config["schema"] == "prism_run_v2":
         acquisition_path = (path.parent / config["acquisition_profile"]).resolve()
-        acquisition = load_acquisition_profile(acquisition_path)
+        acquisition_bytes = acquisition_path.read_bytes()
+        acquisition = load_acquisition_profile(acquisition_path, content=acquisition_bytes)
+        acquisition_hash = hashlib.sha256(acquisition_bytes).hexdigest()
         if acquisition["calibration_id"] != profile.calibration_id:
             raise ValueError(
                 f"This profile requires calibration {profile.calibration_id!r}. "
@@ -124,10 +126,12 @@ def load_context(config_path):
             or run_id in {".", ".."} or any(c in run_id for c in "/\\:")):
         raise ValueError("run_id must be a nonempty filename component")
     panel_path = resolve(config["panel"])
-    table = pd.read_csv(panel_path, keep_default_na=False)
+    panel_bytes = panel_path.read_bytes()
+    table = pd.read_csv(BytesIO(panel_bytes), keep_default_na=False)
     if set(table.columns) != {"probe", "gene", "class"}:
         raise ValueError("Panel columns must be probe,gene,class")
-    if table["probe"].duplicated().any() or set(table.probe) != set(range(1, profile.slots + 1)):
+    if (not pd.api.types.is_integer_dtype(table.probe) or table.probe.duplicated().any()
+            or set(table.probe) != set(range(1, profile.slots + 1))):
         raise ValueError(f"Panel must contain each PRISM{profile.slots} slot exactly once")
     if not table["class"].isin(["RNA", "protein", "unprinted"]).all():
         raise ValueError("Unknown panel class")
@@ -136,14 +140,18 @@ def load_context(config_path):
     if not ((table["class"] == "unprinted") == (table.gene == "-")).all():
         raise ValueError("Unprinted slots must have gene -, printed slots must have a name")
 
-    options = config.get("calling", {})
+    options = config.get("calling")
+    if options is None:
+        options = {}
     allowed = set() if profile.implementation in {"prism30", "prism64"} else {
         "sg", "pure_g_ratio", "confidence_threshold", "bin_px",
     }
     if profile.implementation == "prism31":
         allowed.add("gmm_max_shift_fraction")
-    if set(options) - allowed:
+    if not isinstance(options, dict) or set(options) - allowed:
         raise ValueError("Unsupported calling override")
+    if any(type(value) not in {int, float} for value in options.values()):
+        raise ValueError("Calling overrides must be numeric")
     for key in ("sg", "pure_g_ratio", "bin_px"):
         if key in options and (not np.isfinite(options[key]) or options[key] <= 0):
             raise ValueError(f"{key} must be finite and positive")
@@ -161,5 +169,6 @@ def load_context(config_path):
         panel_path, str(config.get("panel_id", "configured_panel")),
         dict(zip(table.probe, table.gene)), dict(zip(table.probe, table["class"])),
         options, profile, resolve(readout_dir) if readout_dir else None,
-        acquisition, acquisition_path,
+        acquisition, acquisition_path, acquisition_hash,
+        hashlib.sha256(config_bytes).hexdigest(), hashlib.sha256(panel_bytes).hexdigest(),
     )

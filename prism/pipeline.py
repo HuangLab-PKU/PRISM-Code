@@ -48,13 +48,7 @@ def product(ctx, name):
     if name in INTERMEDIATE:
         return ctx.work_dir / name
     if name == 'gene_counts.csv':
-        current = ctx.log_dir / name
-        legacy = ctx.read_dir / name
-        return legacy if not current.exists() and legacy.is_file() else current
-    if name == 'mapping_gmm.csv' and not (ctx.read_dir / name).exists():
-        legacy = ctx.read_dir / 'spots_called.csv'
-        if legacy.is_file():
-            return legacy
+        return ctx.log_dir / name
     return ctx.read_dir / name
 
 
@@ -73,10 +67,26 @@ def pin(path):
     return {'size': st.st_size, 'mtime_ns': st.st_mtime_ns}
 
 
+def recipe(ctx):
+    config_hash = digest(ctx.config_path)
+    panel_hash = digest(ctx.panel_path)
+    acquisition_hash = digest(ctx.acquisition_path) if ctx.acquisition_path else None
+    if (config_hash, panel_hash, acquisition_hash) != (
+            ctx.config_sha256, ctx.panel_sha256, ctx.acquisition_sha256):
+        raise ValueError("Run recipe drift: config, panel or acquisition changed after loading")
+    return {'run_id': ctx.run_id, 'profile': ctx.config['profile'],
+            'acquisition_sha256': acquisition_hash,
+            'codebook_sha256': (digest(ctx.resolve(ctx.config['codebook']))
+                                if 'codebook' in ctx.config else None),
+            'config_sha256': config_hash, 'panel_sha256': panel_hash,
+            'readout_config_sha256': (digest(ctx.readout_config_dir / 'readout.yaml')
+                                      if ctx.readout_config_dir else None)}
+
+
 def identity(ctx, stage):
     package = Path(__file__).parent
     code = {str(p.relative_to(package)): digest(p) for p in sorted(package.rglob('*.py'))
-            if p != package / 'gating.py'}
+            if p.name not in {'gating.py', 'gating_server.py'}}
     required = {'readout': [], 'preprocess': ['position.csv', 'intensity.csv'],
                 'gmm': list(outputs_for(ctx, 'preprocess')),
                 'annotate': ['position.csv', 'params.yaml', 'intensity_labeled.csv', 'intensity_G.csv'],
@@ -97,14 +107,12 @@ def identity(ctx, stage):
             raise FileNotFoundError('No stitched image input')
         if not source['stitched']:
             raise ValueError('Finalize the mosaic to OME-TIFF before a resumable production readout')
-    return {'run_id': ctx.run_id, 'profile': ctx.config['profile'],
-            'acquisition_sha256': ctx.acquisition_sha256,
-            'codebook_sha256': (digest(ctx.resolve(ctx.config['codebook']))
-                                if 'codebook' in ctx.config else None),
-            'config_sha256': digest(ctx.config_path), 'panel_sha256': digest(ctx.panel_path),
-            'readout_config_sha256': (digest(ctx.readout_config_dir / 'readout.yaml') if ctx.readout_config_dir else None),
-            'code': code, 'inputs': source,
-            'readout_origin': 'shared_pipeline' if ((ctx.log_dir / 'readout.json').exists() or (ctx.read_dir / 'pipeline_records/readout.json').exists()) or stage == 'readout' else 'external_tables'}
+    origin = 'external_canonical_tables'
+    if 'readout_import' in ctx.config:
+        origin = 'imported_raw_tables'
+    elif stage == 'readout' or (ctx.log_dir / 'readout.json').exists():
+        origin = 'stitched_readout'
+    return {**recipe(ctx), 'code': code, 'inputs': source, 'readout_origin': origin}
 
 
 def validate_readout(ctx):
@@ -128,20 +136,25 @@ def validate(ctx, audit=False):
     import yaml
     from prism.qc.reports import image_metadata
     from prism.qc import require_qc_artifacts
+    from prism.gene_calling.layer_figures import HEIGHT_PX, WIDTH_PX
     require_qc_artifacts(ctx.read_dir, 'readout')
     require_qc_artifacts(ctx.read_dir, 'gene_calling')
+    meta = yaml.safe_load((ctx.read_dir / 'figures/layer_figures.yaml').read_text())
+    if (meta['width_px'], meta['height_px']) != (WIDTH_PX, HEIGHT_PX):
+        raise ValueError('Manual-gate image metadata dimensions differ')
+    scale = [(limits[1] - limits[0]) / size for limits, size in
+             ((meta['XRANGE'], WIDTH_PX), (meta['YRANGE'], HEIGHT_PX))]
+    if not np.isfinite(meta['px_size']) or meta['px_size'] <= 0 or not np.allclose(scale, meta['px_size']):
+        raise ValueError('Manual-gate coordinate mapping differs')
     if not audit:
         # Normal execution already builds these outputs from matched in-memory data.
         # Check only small handoff metadata; do not read millions of rows back again.
         summary = yaml.safe_load((ctx.read_dir / 'calling_summary.yaml').read_text())
-        meta = yaml.safe_load((ctx.read_dir / 'figures/layer_figures.yaml').read_text())
         printed = sum(c != 'unprinted' for c in ctx.classes.values())
         if summary['n_printed'] != printed or summary['n_probes'] != ctx.profile.slots:
             raise ValueError('Output summary and configured panel differ')
         if sum(v['n_spots'] for v in summary['per_probe'].values()) != summary['n_calls_total']:
             raise ValueError('Output summary count conservation failed')
-        if (meta['width_px'], meta['height_px']) != (800, 700):
-            raise ValueError('Manual-gate image metadata dimensions differ')
         for row in (1, 2):
             for k in range(1, ctx.profile.layers + 1):
                 if not (ctx.read_dir / f'figures/{row}-layer{k}.png').is_file():
@@ -183,9 +196,6 @@ def validate(ctx, audit=False):
             with Image.open(ctx.read_dir / f'figures/{row}-layer{k}.png') as image:
                 if image.size != (800, 700):
                     raise ValueError('Manual-gate image dimensions differ')
-    meta = yaml.safe_load((ctx.read_dir / 'figures/layer_figures.yaml').read_text())
-    if meta['width_px'] != 800 or meta['height_px'] != 700 or not np.isclose(meta['px_size'], .002):
-        raise ValueError('Manual-gate coordinate mapping differs')
     summary = yaml.safe_load((ctx.read_dir / 'calling_summary.yaml').read_text())
     printed = sum(c != 'unprinted' for c in ctx.classes.values())
     if summary['n_printed'] != printed:
@@ -214,22 +224,15 @@ def require_predecessors(ctx, stage, audit=False):
         previous = json.loads(receipt.read_text())
         if previous.get('status') != 'PASS':
             raise ValueError(f'{stage}: predecessor {prior} is not successful')
-        current_recipe = {
-            'run_id': ctx.run_id, 'profile': ctx.config['profile'],
-            'acquisition_sha256': ctx.acquisition_sha256,
-            'config_sha256': digest(ctx.config_path), 'panel_sha256': digest(ctx.panel_path),
-            'codebook_sha256': (digest(ctx.resolve(ctx.config['codebook']))
-                                if 'codebook' in ctx.config else None),
-            'readout_config_sha256': (digest(ctx.readout_config_dir / 'readout.yaml') if ctx.readout_config_dir else None)}
+        current_recipe = recipe(ctx)
         if any(previous['identity'].get(k) != v for k, v in current_recipe.items()):
             raise ValueError(f'{stage}: predecessor {prior} recipe drift')
         for name in outputs_for(ctx, prior):
             if not (product(ctx, name)).is_file():
                 raise FileNotFoundError(f'Missing predecessor output: {name}')
-        if audit:
-            outputs = {name: pin(product(ctx, name)) for name in outputs_for(ctx, prior)}
-            if previous['identity'] != identity(ctx, prior) or previous['outputs'] != outputs:
-                raise ValueError(f'{stage}: predecessor {prior} recipe/input/output drift')
+        outputs = {name: pin(product(ctx, name)) for name in outputs_for(ctx, prior)}
+        if previous['identity'] != identity(ctx, prior) or previous['outputs'] != outputs:
+            raise ValueError(f'{stage}: predecessor {prior} recipe/input/output drift')
 
 
 def execute(ctx, stage, resume=False, audit=False):
@@ -335,7 +338,7 @@ def main(argv=None):
     if args.run_id is not None and args.run_id != ctx.run_id:
         raise ValueError('CLI/config run_id differ')
     ctx.read_dir.mkdir(parents=True, exist_ok=True)
-    (ctx.run_dir / 'logs').mkdir(parents=True, exist_ok=True)
+    ctx.log_dir.mkdir(parents=True, exist_ok=True)
     lock = ctx.run_dir / 'logs' / 'prism.lock'
     legacy_locks = (ctx.read_dir / 'pipeline.lock', ctx.run_dir / 'logs' / 'prism31' / 'pipeline.lock',
                     ctx.run_dir / 'logs' / 'prism46' / 'pipeline.lock')

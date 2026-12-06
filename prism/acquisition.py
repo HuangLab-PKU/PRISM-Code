@@ -7,9 +7,11 @@ import numpy as np
 import yaml
 
 
-def load_acquisition_profile(path):
+def load_acquisition_profile(path, *, content=None):
     """Load a reusable instrument and channel profile, independent of a run."""
-    profile = yaml.safe_load(Path(path).read_text(encoding="utf-8-sig"))
+    if content is None:
+        content = Path(path).read_bytes()
+    profile = yaml.safe_load(content.decode("utf-8-sig"))
     if not isinstance(profile, dict) or profile.get("schema") != "prism_acquisition_v1":
         raise ValueError("Expected acquisition schema prism_acquisition_v1")
     for key in ("id", "instrument", "optical_setup", "calibration_id", "channels"):

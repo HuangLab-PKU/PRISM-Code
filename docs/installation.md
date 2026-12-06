@@ -45,7 +45,6 @@ pip install -e ".[spotiflow]"
 | `cellpose` | PyTorch-based cell segmentation | `pip install -e ".[cellpose]"` |
 | `postcode` | **Experimental** Bayesian decoding (pyro + PyTorch) | `pip install -e ".[postcode]"` + vendored PoSTcode (below) |
 | `stardist-tf` | StarDist 2D/3D segmentation (TensorFlow 2.10) | separate environment (below) |
-| `gui` | Legacy PySimpleGUI (manual thresholding) | `pip install -e ".[gui]"` |
 | `test` | pytest | `pip install -e ".[test]"` |
 
 ### PoSTcode (experimental, HuangLab fork)

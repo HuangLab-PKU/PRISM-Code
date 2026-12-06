@@ -24,15 +24,17 @@ def gmm(ctx):
     axes = list(ctx.profile.color_axes)
     roles = {channel: "layer" if channel == layer else "color" for channel in PRISM_CHANNELS}
     pure_slots = codebook[axes].sum(axis=1) == 0
+    words = codebook[list(PRISM_CHANNELS)]
+    upper_grade = 5 if ctx.profile.implementation == "prism64" else 4
+    color_words = words.loc[~pure_slots]
+    if (words.duplicated().any() or not color_words[axes].sum(axis=1).eq(upper_grade).all()
+            or not color_words[layer].isin(range(ctx.profile.layers)).all()
+            or not words.apply(lambda col: col.between(0, upper_grade)
+                               & (col % 1 == 0)).all().all()):
+        raise ValueError("Codebook must contain distinct, valid integer grade words")
     pure = intensity.iloc[:0].copy()
     if ctx.profile.implementation == "prism64":
-        words = codebook[list(PRISM_CHANNELS)]
-        colour_words = words.loc[~pure_slots]
-        if (words.duplicated().any() or len(colour_words) != 63
-                or not (colour_words[axes].sum(axis=1) == 5).all()
-                or not colour_words[layer].isin([0, 1, 2]).all()
-                or not words.apply(lambda col: col.between(0, 5) & (col % 1 == 0)).all().all()
-                or words.loc[pure_slots, layer].tolist() != [2]):
+        if len(color_words) != 63 or words.loc[pure_slots, layer].tolist() != [2]:
             raise ValueError("PRISM64 needs the 63 distinct grade words and one pure-layer word")
         calibration = ctx.acquisition.get("calibration", {})
         matrix = np.asarray(calibration.get("unmixing"), dtype=float)
@@ -82,6 +84,7 @@ def gmm(ctx):
     labels_table = signal.assign(
         CD_1=coord.color_dim_1.to_numpy(), CD_2=coord.color_dim_2.to_numpy(),
         G_layer=layers, label=labels, confidence=confidence,
+        layer_value=signal[layer] / signal[axes].sum(axis=1),
     )
     if len(pure):
         labels_table = pd.concat([labels_table, pure], ignore_index=True)

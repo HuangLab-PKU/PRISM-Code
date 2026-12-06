@@ -45,3 +45,22 @@ The final local regression passed 128 tests with 3 optional skips. The candidate
 is recorded in [draft PR #11](https://github.com/HuangLab-PKU/PRISM-Code/pull/11).
 PRs #9 and #10 are closed as superseded with their source branches preserved.
 Issues #5 and #7 are linked for closure when the replacement merges.
+
+### Hosted review acceptance
+
+Claude reviewed the automatic scientific and provenance contracts. Gemini
+reviewed gate selection, server isolation, operator workflow and visual
+hierarchy. The candidate now validates PRISM30 grade words, snapshots the
+configured acquisition, records imported source hashes and checks default
+stage predecessor pins. The gate server filters exactly the displayed spot
+population, checks overlap, and downloads an independent, source-bound result.
+The hosted editor can change the layer cuts and render the resulting density
+without changing the automatic run.
+
+The extended regression passed 134 tests with 3 optional skips. On a full
+exp20 run with 697,188 displayed spots on the first layer, loopback preview
+times in milliseconds were 25/41 for a narrow moving gate, 142/172 for a wide
+moving gate, 36/58 for 12 previously drawn gates, and 180/205 for changes to
+a layer cut. Each pair is the median and upper sample estimate over ten
+requests after two warmups. Remote network latency and large downloads are
+separate from this measurement.

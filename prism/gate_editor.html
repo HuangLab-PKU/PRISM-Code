@@ -5,44 +5,85 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>PRISM Gate Editor</title>
   <style>
-    :root { color-scheme: dark; --bg: #14191c; --panel: #1b2428; --rule: #3d4a4d;
-      --ink: #e7eeeb; --muted: #aebdb8; --accent: #a8e64c; }
+    :root { color-scheme: dark; --bg: #12171a; --plot-well: #0c1114; --panel: #1a2226;
+      --rule: #344248; --ink: #edf3f2; --muted: #adbebf; --accent: #a8e64c;
+      --preview: #72d4fe; --error: #ff877c; }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink);
-      font: 16px/1.45 "Source Sans 3", "Trebuchet MS", sans-serif; }
+      display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: hidden;
+      font: 14px/1.4 "Source Sans 3", "Trebuchet MS", sans-serif; }
     header { display: flex; align-items: baseline; justify-content: space-between;
       flex-wrap: wrap; gap: .5rem 2rem; border-bottom: 1px solid var(--rule);
-      padding: 1.1rem clamp(1rem, 4vw, 3rem); }
-    h1 { font: 700 clamp(1.35rem, 3vw, 2rem)/1.15 Barlow, "Franklin Gothic Medium", sans-serif;
-      margin: 0; letter-spacing: -.025em; }
-    #run { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
-    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
-      align-items: start; gap: 1.5rem; padding: clamp(1rem, 3vw, 2rem); max-width: 86rem; margin: auto; }
-    .stage { min-width: 0; }
-    .controls { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; margin: 0 0 .8rem; }
+      padding: .65rem 1rem; }
+    h1 { font: 700 1.18rem/1.15 Barlow, "Franklin Gothic Medium", sans-serif;
+      margin: 0; letter-spacing: -.01em; }
+    #run { margin: 0; color: var(--muted); overflow-wrap: anywhere;
+      font: .78rem/1.3 Consolas, "Courier New", monospace; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+      grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
+    .stage { min-width: 0; padding: .9rem 1rem .7rem; background: var(--plot-well); }
+    [hidden] { display: none !important; }
+    #plot img { pointer-events: none; max-width: none; }
+    #selection { opacity: .53; }
+    #overlay { touch-action: none; }
+    #download { width: 100%; margin-top: .5rem; }
+    .telemetry { display: flex; gap: .35rem 1.2rem; flex-wrap: wrap; min-height: 2rem;
+      font: .78rem/1.6 Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums;
+      margin: .4rem auto 0; width: min(100%, calc((100dvh - 8rem) * 1.143)); }
+    #preview-status { color: var(--preview); margin: 0; }
+    #preview-status[data-error] { color: var(--error); }
+    #import { max-width: 100%; margin: .7rem 0; }
+    #layer-adjust { border-block: 1px solid var(--rule); padding: .55rem 0; margin-bottom: .65rem; }
+    #layer-adjust summary { cursor: pointer; font-weight: 650; }
+    #layer-histogram { width: 100%; height: 85px; display: block; touch-action: none;
+      cursor: ew-resize; margin: .45rem 0; }
+    #layer-fields { display: flex; flex-wrap: wrap; gap: .45rem; }
+    #layer-fields input { width: 7rem; }
+    #reset-layers { margin-top: .5rem; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; margin: 0 0 .7rem; }
     label { display: grid; gap: .25rem; font-weight: 600; }
-    button, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--rule);
-      border-radius: 4px; min-height: 2.6rem; padding: .4rem .65rem; }
+    .controls label { display: flex; align-items: center; gap: .4rem; color: var(--muted); }
+    button, select, input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--rule);
+      border-radius: 3px; min-height: 2rem; padding: .3rem .55rem; }
     button:not(:disabled) { cursor: pointer; }
     button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent);
       outline-offset: 3px; }
     button:disabled { opacity: .45; }
     .primary { background: var(--accent); color: #162007; font-weight: 750; }
-    #plot { position: relative; width: 100%; aspect-ratio: 8 / 7; border: 1px solid var(--rule); overflow: hidden; }
+    #plot { position: relative; width: min(100%, calc((100dvh - 8rem) * 1.143));
+      margin-inline: auto; aspect-ratio: 8 / 7; border: 1px solid var(--rule); overflow: hidden; }
     #plot img, #plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     canvas { cursor: crosshair; }
-    aside { padding: .95rem 1rem 1rem; background: var(--panel); border-top: 2px solid var(--accent); }
-    aside h2 { margin: 0 0 .65rem; font-size: 1.05rem; }
+    aside { padding: .85rem .9rem 1rem; background: var(--panel); border-left: 1px solid var(--rule);
+      display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+    aside > :not(#gates) { flex-shrink: 0; }
+    aside h2 { margin: 0 0 .5rem; font-size: .95rem; }
     aside label select { width: 100%; min-width: 0; }
-    aside p, #position { color: var(--muted); margin: .65rem 0; }
+    aside p { color: var(--muted); margin: .5rem 0; }
+    #position { color: var(--muted); margin: 0; }
     .buttons { display: flex; flex-wrap: wrap; gap: .45rem; }
-    #gates { list-style: none; padding: 0; }
-    #gates li { display: flex; align-items: center; gap: .45rem; justify-content: space-between;
-      border-top: 1px solid var(--rule); padding: .45rem 0; overflow-wrap: anywhere; }
-    #gates li button { flex: none; white-space: nowrap; }
+    #gates { list-style: none; padding: 0; margin: .55rem 0; overflow: auto;
+        flex: 1 1 0; min-height: 3rem; scrollbar-gutter: stable; border-block: 1px solid var(--rule); }
+    #gates li { display: flex; align-items: stretch; min-width: 0; }
+    #gates li+li { border-top: 1px solid var(--rule); }
+    #gates li button { border: 0; border-radius: 0; min-height: 2rem; background: transparent; }
+    #gates .gate-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: .45rem;
+      text-align: left; justify-content: space-between; }
+    #gates .gate-row:hover { background: #28373e; }
+    #gates .gate-row[aria-pressed="true"] { background: #314331; color: #dff1c0; }
+    .gene { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .count { color: var(--preview); white-space: nowrap; font: .8rem Consolas, "Courier New", monospace; }
+    .remove { flex: none; color: var(--muted); }
     #export { width: 100%; }
     #status { font-weight: 600; }
-    @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); gap: 1rem; } }
+    @media (max-width: 760px) {
+      body { height: auto; overflow: visible; }
+      main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+      aside { min-height: 0; border-left: 0; border-top: 1px solid var(--rule); }
+      #plot, .telemetry { width: 100%; }
+      button, select, input, #gates li button { min-height: 2.35rem; }
+      #gates { flex: auto; max-height: 18rem; }
+    }
   </style>
 </head>
 <body>
@@ -52,149 +93,44 @@
       <div class="controls">
         <label>Layer<select id="layer"></select></label>
         <label>View<select id="view"><option value="1">Density</option><option value="0">Scatter</option></select></label>
+        <label>Tool<select id="tool"><option value="polygon">Polygon</option><option value="lasso">Lasso</option><option value="pan">Pan</option></select></label>
+        <div class="buttons" aria-label="Zoom"><button id="zoom-in">+</button><button id="zoom-out">−</button><button id="fit">Fit</button></div>
+        <label id="selection-control" hidden><input id="show-selection" type="checkbox" checked>Selection</label>
       </div>
       <div id="plot">
         <img id="background" alt="Colour-space plot">
+        <img id="selection" alt="" hidden>
         <canvas id="overlay" width="800" height="700" tabindex="0" aria-label="Draw polygon vertices on the plot"></canvas>
       </div>
-      <p id="position" aria-hidden="true">CD₁, CD₂</p>
+      <div class="telemetry"><p id="position" aria-hidden="true">CD₁, CD₂</p>
+        <p id="preview-status" role="status" hidden></p></div>
     </section>
     <aside>
+      <details id="layer-adjust" hidden>
+        <summary>Adjust layers</summary>
+        <canvas id="layer-histogram" width="320" height="85" aria-label="Layer score histogram"></canvas>
+        <div id="layer-fields"></div>
+        <button id="reset-layers">Restore run split</button>
+      </details>
       <h2>Draw a gate</h2>
-      <label>Target<select id="target"></select></label>
-      <p>Select a layer and target. Click or tap the plot to place vertices.</p>
+      <p id="active-target"></p>
+      <select id="target" hidden aria-label="Target"></select>
+      <label id="mode-control" hidden>Result<select id="mode"><option value="gates_only">Gated spots only</option><option value="trim">Trim existing calls</option><option value="relabel">Relabel selected spots</option></select></label>
+      <p>Click vertices or draw a lasso. Select an existing gate to edit it.</p>
       <div class="buttons">
         <button id="finish">Close polygon</button>
         <button id="undo">Undo vertex</button>
         <button id="clear">Clear</button>
       </div>
       <p id="status" role="status"></p>
+      <label>Targets<input id="target-search" type="search" placeholder="Probe or gene" autocomplete="off"></label>
       <ol id="gates"></ol>
-      <button class="primary" id="export">Download gates</button>
+      <label>Reopen gates<input id="import" type="file" accept="application/json,.json"></label>
+      <button id="export">Download gates</button>
+      <button class="primary" id="download" hidden>Apply and download results</button>
     </aside>
   </main>
   <script src="manifest.js"></script>
-  <script>
-    "use strict";
-    const bundle = window.prismGateBundle;
-    const el = id => document.getElementById(id);
-    const canvas = el("overlay");
-    const ctx = canvas.getContext("2d");
-    const polygons = [];
-    let vertices = [];
-    const status = message => { el("status").textContent = message; };
-    const layer = () => Number(el("layer").value);
-    const target = () => Number(el("target").value);
-
-    function option(select, value, title) {
-      const item = document.createElement("option");
-      item.value = value;
-      item.textContent = title;
-      select.append(item);
-    }
-
-    function toCanvas([x, y]) {
-      const [xmin, xmax] = bundle.x_range;
-      const [ymin, ymax] = bundle.y_range;
-      return [canvas.width * (x - xmin) / (xmax - xmin), canvas.height * (ymax - y) / (ymax - ymin)];
-    }
-
-    function toData(event) {
-      const rect = canvas.getBoundingClientRect();
-      const [xmin, xmax] = bundle.x_range;
-      const [ymin, ymax] = bundle.y_range;
-      const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-      const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-      return [xmin + x * (xmax - xmin), ymax - y * (ymax - ymin)];
-    }
-
-    function draw(points, closed) {
-      if (!points.length) return;
-      const data = points.map(toCanvas);
-      ctx.beginPath();
-      ctx.moveTo(...data[0]);
-      data.slice(1).forEach(point => ctx.lineTo(...point));
-      if (closed) {
-        ctx.closePath();
-        ctx.fillStyle = "rgba(168,230,76,.18)";
-        ctx.fill();
-      }
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = closed ? "#a8e64c" : "#f2f8ee";
-      ctx.stroke();
-      for (const [x, y] of data) {
-        ctx.fillStyle = "#a8e64c";
-        ctx.fillRect(x - 3, y - 3, 6, 6);
-      }
-    }
-
-    function refresh() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      polygons.filter(gate => gate.layer === layer()).forEach(gate => draw(gate.vertices, true));
-      draw(vertices, false);
-      el("finish").disabled = vertices.length < 3;
-      el("undo").disabled = el("clear").disabled = !vertices.length;
-      el("export").disabled = !polygons.length || vertices.length > 0;
-      const list = el("gates");
-      list.replaceChildren();
-      polygons.forEach((gate, index) => {
-        const row = document.createElement("li");
-        const label = document.createElement("span");
-        label.textContent = "Layer " + (gate.layer + 1) + " · PR" + gate.probe + " " + bundle.panel[gate.probe];
-        const button = document.createElement("button");
-        button.textContent = "Remove";
-        button.addEventListener("click", () => { polygons.splice(index, 1); refresh(); });
-        row.append(label, button);
-        list.append(row);
-      });
-    }
-
-    function updateImage() {
-      el("background").src = bundle.layers[layer()][Number(el("view").value)];
-      refresh();
-    }
-
-    if (!bundle) {
-      status("Open index.html from a PRISM gate export folder.");
-      document.querySelectorAll("button, select").forEach(control => { control.disabled = true; });
-    } else {
-      el("run").textContent = bundle.source.run_id;
-      Object.keys(bundle.layers).forEach(value => option(el("layer"), value, "Layer " + (Number(value) + 1)));
-      Object.entries(bundle.panel).forEach(([id, gene]) => option(el("target"), id, "PR" + id + " " + gene));
-      el("background").addEventListener("error", () => status("The colour-space image is missing."));
-      canvas.addEventListener("click", event => { vertices.push(toData(event)); refresh(); });
-      canvas.addEventListener("pointermove", event => {
-        const [x, y] = toData(event);
-        el("position").textContent = "CD₁ " + x.toFixed(3) + "   CD₂ " + y.toFixed(3);
-      });
-      canvas.addEventListener("keydown", event => {
-        if (event.key === "Enter" && vertices.length >= 3) el("finish").click();
-        if (event.key === "Escape") el("clear").click();
-      });
-      el("layer").addEventListener("change", () => {
-        if (vertices.length) { vertices = []; status("Unclosed vertices were cleared."); }
-        updateImage();
-      });
-      el("view").addEventListener("change", updateImage);
-      el("undo").addEventListener("click", () => { vertices.pop(); refresh(); });
-      el("clear").addEventListener("click", () => { vertices = []; refresh(); });
-      el("finish").addEventListener("click", () => {
-        polygons.push({ layer: layer(), probe: target(), vertices });
-        vertices = [];
-        status("Gate added.");
-        refresh();
-      });
-      el("export").addEventListener("click", () => {
-        const payload = { schema: "prism_gates_v1", source: bundle.source, gates: polygons };
-        const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "prism_gates.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-      updateImage();
-    }
-  </script>
+  <script src="gate_editor.js" defer></script>
 </body>
 </html>
