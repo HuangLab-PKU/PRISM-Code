@@ -32,20 +32,20 @@ base_dir: "/path/to/processed"
 # acquisition; `name` is the column PRISM emits and the key gene calling looks up
 # in channel_correction.channels.  Omit `name` to fall back to the file stem.
 channels:
-  - {file: cyc_1_cy5.tif,   name: r01_ex628}   # Cy5,   excitation 628 nm
-  - {file: cyc_1_TxRed.tif, name: r01_ex586}   # TxRed, excitation 586 nm
-  - {file: cyc_1_cy3.tif,   name: r01_ex531}   # Cy3,   excitation 531 nm
-  - {file: cyc_1_FAM.tif,   name: r01_ex485}   # FAM,   excitation 485 nm
+  - {file: cyc_1_cy5.tif,   name: chn03}   # Cy5,   excitation 628 nm
+  - {file: cyc_1_TxRed.tif, name: chn01}   # TxRed, excitation 586 nm
+  - {file: cyc_1_cy3.tif,   name: chn04}   # Cy3,   excitation 531 nm
+  - {file: cyc_1_FAM.tif,   name: chn02}   # FAM,   excitation 485 nm
 
 # Spot detection
 detection_method: spotiflow   # spotiflow (default) | gaussian_tophat | tophat
 detection_prob_thresh:        # spotiflow threshold; null uses the model default
 device:                       # torch device; null auto-selects cuda when available
 detection_snr:                # per-channel-name SNR for the traditional methods
-  r01_ex628: 3.0
-  r01_ex586: 3.0
-  r01_ex531: 3.0
-  r01_ex485: 3.0
+  chn03: 3.0
+  chn01: 3.0
+  chn04: 3.0
+  chn02: 3.0
 
 # Intensity reading (tophat + local max)
 tophat_radius: 3
@@ -103,15 +103,15 @@ The classification method is set under `classification.method`:
 
 ### Channel correction (`gene_calling_base.yaml`)
 
-Maps `intensity.csv` columns (excitation wavelength) to fluorophore names and applies a 4×4 linear unmixing matrix to remove spectral crosstalk / FRET. The default is the identity matrix (no correction); use `scripts/calibrate_channels.py` to estimate the matrix from calibration experiments.
+Applies to the canonical `chnNN` columns and uses a 4×4 linear unmixing matrix to remove spectral crosstalk / FRET. The default is the identity matrix (no correction); use `scripts/calibrate_channels.py` to estimate the matrix from calibration experiments.
 
 ```yaml
 channel_correction:
   channels:
-    r01_ex628: {fluorophore: r01_Cy5,   excitation_nm: 628, emission_nm: 670, role: color}
-    r01_ex586: {fluorophore: r01_TxRed, excitation_nm: 586, emission_nm: 615, role: color}
-    r01_ex531: {fluorophore: r01_Cy3,   excitation_nm: 531, emission_nm: 550, role: layer}
-    r01_ex485: {fluorophore: r01_FAM,   excitation_nm: 485, emission_nm: 520, role: color}
+    chn03: {fluorophore: chn03,   excitation_nm: 628, emission_nm: 670, role: color}
+    chn01: {fluorophore: chn01, excitation_nm: 586, emission_nm: 615, role: color}
+    chn04: {fluorophore: chn04,   excitation_nm: 531, emission_nm: 550, role: layer}
+    chn02: {fluorophore: chn02,   excitation_nm: 485, emission_nm: 520, role: color}
 
   # corrected = raw @ M^T  (column order follows channels above)
   transform_matrix:

@@ -66,29 +66,9 @@ For confocal / light-sheet 3D stacks, we recommend [AIRLOCALIZE](https://github.
 
 ## 4. Gene Calling
 
-`scripts/gene_calling.py` classifies each spot's intensity vector into a gene (or background). Set `BASE_DIR`, `RUN_ID`, and the config path at the top of the script, then run:
+Run `python -m prism.pipeline --config run.yaml` using an explicit numerical profile and its acquisition metadata. See [Run PRISM](run-pipeline.md) for the configuration, input variants and resume behaviour.
 
-```bash
-python scripts/gene_calling.py
-```
-
-The classification method is selected by `classification.method` in the config:
-- `gmm` / `codebook_gmm` — Gaussian Mixture Model decoding (**default**)
-- `postcode` — probabilistic decoding (**experimental**, opt-in; requires the vendored PoSTcode package, see the [Installation Guide](installation.md))
-
-**Outputs** (under `<RUN_ID>_processed/readout/`):
-- `mapping.csv`: per-spot gene assignment with top-1 / top-2 labels and probabilities
-- `intensity_corrected.csv`: intensities after the 4×4 unmixing matrix (crosstalk / scaling / FRET), with fluorophore names
-
-Channel correction (crosstalk, scaling, FRET) is applied here via the unmixing matrix in the config — use `scripts/calibrate_channels.py` to estimate the matrix from calibration experiments.
-
-### Interactive gene calling
-
-Because the color-space distribution varies between tissue types and cameras, gene calling often benefits from interactive inspection. Use the notebooks in `notebooks/`:
-- `gene_calling_GMM.ipynb` / `readout_gene_calling_2D.ipynb` — GMM workflow (2D)
-- `gene_calling_manual_2D.ipynb` — set thresholds per gene manually
-- `gene_calling_mask_selection.ipynb` — mask-based selection
-- `readout_gene_calling_3D.ipynb` / `gene_calling_manual_3D.ipynb` — 3D
+GMM writes `readout/mapping_gmm.csv` and VIS PoSTcode writes `readout/mapping_postcode.csv`. Each records spot identity, position, assignment and any reported probability. See [Automatic QC](qc.md) and [Manual gating](manual_gating.md).
 
 ## 5. Cell Segmentation
 

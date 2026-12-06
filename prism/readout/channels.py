@@ -1,16 +1,16 @@
 """Resolution of stitched-image files to canonical channel names.
 
 Upstream stitching names the TIFFs on disk (``cyc_1_cy5.tif``); PRISM names the
-intensity columns it emits (``r01_ex628``, encoding imaging round and excitation
-wavelength).  Holding those apart means the gene-calling stage can rely on a
+intensity columns it emits (``chn03``, a logical identifier). Holding those
+apart lets the gene-calling stage rely on a
 stable column vocabulary without anyone renaming acquisition output, and
 without a separate header-rewriting pass between the two stages.
 
 Configuration accepts either form::
 
     channels:                       # preferred: filename and column name
-      - {file: cyc_1_cy5.tif, name: r01_ex628}
-      - {file: cyc_1_cy3.tif, name: r01_ex531}
+      - {file: cyc_1_cy5.tif, name: chn03}
+      - {file: cyc_1_cy3.tif, name: chn04}
 
     channel_files:                  # legacy: column name is the file stem
       - cyc_1_cy5.tif

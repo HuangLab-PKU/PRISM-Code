@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Union
 import yaml
 import logging
+from prism.channels import read_intensity_csv
 from .base import ClassificationResult
 from .correction import apply_channel_correction
 from .methods.gmm_method import GMMMethod
-from .methods.postcode_method import PostcodeMethod
 from .evaluator import ClassificationEvaluator
 from .config_loader import load_gene_calling_config, validate_gene_calling_config
 
@@ -73,10 +73,10 @@ class SignalClassificationPipeline:
         return {
             "channel_correction": {
                 "channels": {
-                    "r01_ex628": {"fluorophore": "r01_Cy5", "excitation_nm": 628, "emission_nm": 670, "role": "color"},
-                    "r01_ex586": {"fluorophore": "r01_TxRed", "excitation_nm": 586, "emission_nm": 615, "role": "color"},
-                    "r01_ex531": {"fluorophore": "r01_Cy3", "excitation_nm": 531, "emission_nm": 550, "role": "layer"},
-                    "r01_ex485": {"fluorophore": "r01_FAM", "excitation_nm": 485, "emission_nm": 520, "role": "color"},
+                    "chn03": {"fluorophore": "chn03", "excitation_nm": 628, "emission_nm": 670, "role": "color"},
+                    "chn01": {"fluorophore": "chn01", "excitation_nm": 586, "emission_nm": 615, "role": "color"},
+                    "chn04": {"fluorophore": "chn04", "excitation_nm": 531, "emission_nm": 550, "role": "layer"},
+                    "chn02": {"fluorophore": "chn02", "excitation_nm": 485, "emission_nm": 520, "role": "color"},
                 },
                 "transform_matrix": [
                     [1.0, 0.0, 0.0, 0.0],
@@ -190,6 +190,8 @@ class SignalClassificationPipeline:
             return CodebookGMMMethod(codebook_gmm_config, codebook_df, channel_roles)
 
         elif method == "postcode":
+            from .methods import PostcodeMethod
+
             # Configuration for PostcodeMethod:
             # - PoSTcode-specific options are expected under the "postcode" key
             # - PRISM panel information is passed separately
@@ -221,7 +223,7 @@ class SignalClassificationPipeline:
         self.logger.info(f"Loading data from {data_path}")
 
         # Load intensity data
-        intensity_data = pd.read_csv(data_path)
+        intensity_data = read_intensity_csv(data_path)
 
         # Use standard ch1-ch4 naming system directly
 
@@ -267,7 +269,7 @@ class SignalClassificationPipeline:
         )
         return features
 
-    def _apply_correction(self, data: pd.DataFrame) -> pd.DataFrame:
+    def _apply_correction(self, data: pd.DataFrame, *, save=True) -> pd.DataFrame:
         """Apply channel correction if configured.
 
         Renames excitation-wavelength columns to fluorophore names and applies
@@ -284,7 +286,7 @@ class SignalClassificationPipeline:
             channels,
             correction_cfg.get("transform_matrix", np.eye(len(channels))),
             correction_cfg.get("clip_negative", True),
-            output_path=correction_cfg.get("output_path"),
+            output_path=correction_cfg.get("output_path") if save else None,
         )
 
     def fit(
@@ -376,10 +378,12 @@ class SignalClassificationPipeline:
             )
             evaluation["plot_paths"] = plot_paths
 
+            plot_data = self._apply_correction(data, save=False)
+
             # Generate channel space visualization using evaluator
             g_layer_num = self.config.get("preprocessing", {}).get("g_layer_num", 2)
             channel_space_path = self.evaluator.visualize_channel_space(
-                result, data, output_dir, g_layer_num, self.method
+                result, plot_data, output_dir, g_layer_num, self.method
             )
             evaluation["channel_space_plot"] = channel_space_path
 
@@ -390,7 +394,7 @@ class SignalClassificationPipeline:
             )
             if confidence_threshold is not None:
                 confident_path = self.evaluator.visualize_confident_colorspace(
-                    result, data, output_dir, confidence_threshold, g_layer_num, self.method
+                    result, plot_data, output_dir, confidence_threshold, g_layer_num, self.method
                 )
                 if confident_path is not None:
                     evaluation["confident_colorspace_plot"] = confident_path

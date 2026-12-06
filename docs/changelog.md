@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Pipeline consolidation
+
+- Route PRISM30, PRISM31, PRISM46 and the opt-in PRISM64 and VIS profiles through
+  the configured run command. Preserve the versioned numerical recipes.
+- Assign `chnNN` identifiers at readout and import historical raw tables with
+  an explicit mapping. Bind ordered axes, acquisition metadata and calibration
+  to the run receipt. Remove the in-place bulk header-rewrite script.
+- Produce standardized mapping tables, separate run receipts and cached fitting
+  data, and expose manual gates as an independent browser export and apply step.
+- Import PoSTcode dependencies only when that backend is selected.
+
 ### Automatic QC
 - Readout and gene-calling QC PNG/JSON are now required pipeline artifacts for
   shared readout, PR31/PR46, VIS and file-producing generic classification.

@@ -23,11 +23,11 @@ def synthetic_readout(seed=0, per_probe=400):
         total = r + y + bi
         g = gi * np.exp(-.6 * y / total)
         b = bi * np.exp(-.05 * 3 * gi / total) + .25 * g
-        rows.append(pd.DataFrame({'probe_truth': probe, 'r01_ex628': r,
-                                  'r01_ex586': y, 'r01_ex531': g, 'r01_ex485': b}))
+        rows.append(pd.DataFrame({'probe_truth': probe, 'chn03': r,
+                                  'chn01': y, 'chn04': g, 'chn02': b}))
     rows.append(pd.DataFrame({'probe_truth': np.zeros(3000, dtype=int),
                              **{c: rng.uniform(5, 90, 3000) for c in
-                                ('r01_ex628','r01_ex586','r01_ex531','r01_ex485')}}))
+                                ('chn03','chn01','chn04','chn02')}}))
     frame = pd.concat(rows, ignore_index=True)
     frame['index'] = np.arange(len(frame))
     frame['Y'] = rng.integers(0, 4000, len(frame))
@@ -41,7 +41,7 @@ def prepare_run(base, run_id, omit46):
     (run / 'stitched').mkdir()
     frame = synthetic_readout()
     frame[['index','Y','X']].to_csv(rd/'position.csv', index=False)
-    frame[['index','r01_ex628','r01_ex586','r01_ex531','r01_ex485']].to_csv(rd/'intensity.csv', index=False)
+    frame[['index','chn03','chn01','chn04','chn02']].to_csv(rd/'intensity.csv', index=False)
     (rd/'readout_params.yaml').write_text('fixture: synthetic\n')
     imwrite(run/'stitched/cyc_1_cy3.tif', np.zeros((4000,4000), dtype=np.uint16))
     panel=[]
@@ -69,12 +69,12 @@ def decoded(request, tmp_path_factory):
 
 def test_full_shared_chain(decoded):
     config,rd,truth,omit46=decoded
-    calls=pd.read_csv(rd/'spots_called.csv').set_index('index')
+    calls=pd.read_csv(rd/'mapping_gmm.csv').rename(columns={'Gene': 'gene', 'Probability': 'confidence'}).set_index('index')
     expected=truth.set_index('index').probe_truth.reindex(calls.index)
     real=expected!=0
     assert (calls.loc[real,'probe']==expected[real]).mean() > .95
     assert (calls.probe==46).sum()>320
-    counts=pd.read_csv(rd/'gene_counts.csv',keep_default_na=False)
+    counts=pd.read_csv(rd.parent/'logs/prism46/gene_counts.csv',keep_default_na=False)
     assert len(counts)==46 and counts.n_spots.sum()==len(calls)
     assert counts.loc[counts.probe==46,'class'].item()==('unprinted' if omit46 else 'protein')
     result=json.loads((rd/'validation.json').read_text())
@@ -84,9 +84,9 @@ def test_full_shared_chain(decoded):
 
 def test_resume_is_exact_and_rejects_panel_drift(decoded):
     config,rd,truth,omit46=decoded
-    stamp=(rd/'intensity_preprocessed.csv').stat().st_mtime_ns
+    stamp=(rd.parent/'archive/prism46_intermediates/intensity_preprocessed.csv').stat().st_mtime_ns
     main(['--config',str(config),'--stage','preprocess','--resume'])
-    assert (rd/'intensity_preprocessed.csv').stat().st_mtime_ns==stamp
+    assert (rd.parent/'archive/prism46_intermediates/intensity_preprocessed.csv').stat().st_mtime_ns==stamp
     panel=config.parent/'panel.csv';raw=panel.read_bytes()
     try:
         panel.write_bytes(raw.replace(b'Target1,',b'Changed1,'))
@@ -117,7 +117,7 @@ def test_later_stage_rejects_prior_recipe_drift(decoded):
 def test_confidence_override_reaches_saved_parameters(decoded):
     config,rd,truth,omit46=decoded
     expected=yaml.safe_load(config.read_text())['calling'].get('confidence_threshold',.8)
-    assert yaml.safe_load((rd/'params.yaml').read_text())['confidence_threshold']==expected
+    assert yaml.safe_load((rd.parent/'archive/prism46_intermediates/params.yaml').read_text())['confidence_threshold']==expected
     assert yaml.safe_load((rd/'calling_summary.yaml').read_text())['confidence_threshold']==expected
 
 
@@ -130,16 +130,17 @@ def test_source_change_records_both_identities_before_refusing(tmp_path, monkeyp
     from prism.readout import spot_detection
     monkeypatch.setattr(spot_detection,'_get_spotiflow_model',lambda **kwargs:None)
     monkeypatch.setattr(reader,'DETECTION_MODEL_PATH',str(Path(ctx.config['detector_model_dir']).resolve()))
-    for name in driver.OUTPUTS['readout']:(rd/name).unlink(missing_ok=True)
+    for name in driver.outputs_for(ctx, 'readout'):(rd/name).unlink(missing_ok=True)
     identities=iter([{'generation':'before'},{'generation':'after'}])
     monkeypatch.setattr(driver,'identity',lambda *a:next(identities))
     monkeypatch.setattr(reader,'load_config',lambda *a:None)
     monkeypatch.setattr(reader,'BASE_DIR',tmp_path)
+    monkeypatch.setattr(reader,'CHANNELS',['chn01','chn02','chn03','chn04'])
     monkeypatch.setattr(reader,'main',lambda *a:None)
     monkeypatch.setattr(driver,'validate_readout',lambda *a:None)
     with pytest.raises(RuntimeError,match='changed during stage'):
         driver.execute(ctx,'readout',audit=True)
-    records=rd/'pipeline_records'
+    records=rd.parent/'logs/prism46'
     attempt=json.loads(next(records.glob('readout.attempt_*.json')).read_text())
     refusal=json.loads(next(records.glob('readout.identity_mismatch_*.json')).read_text())
     assert attempt['identity_before']=={'generation':'before'}
@@ -156,7 +157,7 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
     from prism.readout import spot_detection
     monkeypatch.setattr(spot_detection,'_get_spotiflow_model',lambda **kwargs:None)
     monkeypatch.setattr(reader,'DETECTION_MODEL_PATH',str(Path(ctx.config['detector_model_dir']).resolve()))
-    for name in driver.OUTPUTS['readout']:(rd/name).unlink(missing_ok=True)
+    for name in driver.outputs_for(ctx, 'readout'):(rd/name).unlink(missing_ok=True)
     calls=[]
     def identity(*args):
         calls.append(True)
@@ -164,7 +165,7 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
         return {'recipe':'fixed'}
     def write(*args):
         from prism.qc import generate_readout_qc
-        columns=['r01_ex628','r01_ex586','r01_ex531','r01_ex485']
+        columns=['chn03','chn01','chn04','chn02']
         positions=frame[['index','Y','X']];values=frame[['index',*columns]]
         positions.to_csv(rd/'position.csv',index=False);values.to_csv(rd/'intensity.csv',index=False)
         (rd/'readout_params.yaml').write_text(yaml.safe_dump({'n_spots':len(frame)}))
@@ -173,10 +174,11 @@ def test_routine_readout_does_not_repeat_readback_or_end_identity(tmp_path,monke
     monkeypatch.setattr(driver,'identity',identity)
     monkeypatch.setattr(reader,'load_config',lambda *a:None)
     monkeypatch.setattr(reader,'BASE_DIR',tmp_path)
+    monkeypatch.setattr(reader,'CHANNELS',['chn01','chn02','chn03','chn04'])
     monkeypatch.setattr(reader,'main',write)
     monkeypatch.setattr(driver,'validate_readout',forbidden)
     driver.execute(ctx,'readout')
-    receipt=json.loads((rd/'pipeline_records/readout.json').read_text())
+    receipt=json.loads((rd.parent/'logs/prism46/readout.json').read_text())
     assert receipt['status']=='PASS' and receipt['validation_mode']=='routine'
 
 
@@ -186,3 +188,12 @@ def test_missing_qc_blocks_profile_acceptance(decoded):
  try:
   with pytest.raises(FileNotFoundError):main(['--config',str(config),'--stage','validate','--resume'])
  finally:figure.write_bytes(payload)
+
+
+def test_formal_readout_has_no_stage_cache(decoded):
+    _, rd, _, _ = decoded
+    assert not (rd / 'pipeline_records').exists()
+    assert not (rd / 'spots_called.csv').exists()
+    assert not (rd / 'gene_counts.csv').exists()
+    assert not (rd / 'intensity_labeled.csv').exists()
+    assert not (rd.parent / 'processing').exists()

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PRISM Gate Editor</title>
+  <style>
+    :root { color-scheme: dark; --bg: #12171a; --plot-well: #0c1114; --panel: #1a2226;
+      --rule: #344248; --ink: #edf3f2; --muted: #adbebf; --accent: #a8e64c;
+      --preview: #72d4fe; --error: #ff877c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+      display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: hidden;
+      font: 14px/1.4 "Source Sans 3", "Trebuchet MS", sans-serif; }
+    header { display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: .5rem 2rem; border-bottom: 1px solid var(--rule);
+      padding: .65rem 1rem; }
+    h1 { font: 700 1.18rem/1.15 Barlow, "Franklin Gothic Medium", sans-serif;
+      margin: 0; letter-spacing: -.01em; }
+    #run { margin: 0; color: var(--muted); overflow-wrap: anywhere;
+      font: .78rem/1.3 Consolas, "Courier New", monospace; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+      grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
+    .stage { min-width: 0; padding: .9rem 1rem .7rem; background: var(--plot-well); }
+    [hidden] { display: none !important; }
+    #plot img { pointer-events: none; max-width: none; }
+    #selection { opacity: .53; }
+    #overlay { touch-action: none; }
+    #download { width: 100%; margin-top: .5rem; }
+    .telemetry { display: flex; gap: .35rem 1.2rem; flex-wrap: wrap; min-height: 2rem;
+      font: .78rem/1.6 Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums;
+      margin: .4rem auto 0; width: min(100%, calc((100dvh - 8rem) * 1.143)); }
+    #preview-status { color: var(--preview); margin: 0; }
+    #preview-status[data-error] { color: var(--error); }
+    #import { max-width: 100%; margin: .7rem 0; }
+    #layer-adjust { border-block: 1px solid var(--rule); padding: .55rem 0; margin-bottom: .65rem; }
+    #layer-adjust summary { cursor: pointer; font-weight: 650; }
+    #layer-histogram { width: 100%; height: 85px; display: block; touch-action: none;
+      cursor: ew-resize; margin: .45rem 0; }
+    #layer-fields { display: flex; flex-wrap: wrap; gap: .45rem; }
+    #layer-fields input { width: 7rem; }
+    #reset-layers { margin-top: .5rem; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; margin: 0 0 .7rem; }
+    label { display: grid; gap: .25rem; font-weight: 600; }
+    .controls label { display: flex; align-items: center; gap: .4rem; color: var(--muted); }
+    button, select, input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--rule);
+      border-radius: 3px; min-height: 2rem; padding: .3rem .55rem; }
+    button:not(:disabled) { cursor: pointer; }
+    button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent);
+      outline-offset: 3px; }
+    button:disabled { opacity: .45; }
+    .primary { background: var(--accent); color: #162007; font-weight: 750; }
+    #plot { position: relative; width: min(100%, calc((100dvh - 8rem) * 1.143));
+      margin-inline: auto; aspect-ratio: 8 / 7; border: 1px solid var(--rule); overflow: hidden; }
+    #plot img, #plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    canvas { cursor: crosshair; }
+    aside { padding: .85rem .9rem 1rem; background: var(--panel); border-left: 1px solid var(--rule);
+      display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+    aside > :not(#gates) { flex-shrink: 0; }
+    aside h2 { margin: 0 0 .5rem; font-size: .95rem; }
+    aside label select { width: 100%; min-width: 0; }
+    aside p { color: var(--muted); margin: .5rem 0; }
+    #position { color: var(--muted); margin: 0; }
+    .buttons { display: flex; flex-wrap: wrap; gap: .45rem; }
+    #gates { list-style: none; padding: 0; margin: .55rem 0; overflow: auto;
+        flex: 1 1 0; min-height: 3rem; scrollbar-gutter: stable; border-block: 1px solid var(--rule); }
+    #gates li { display: flex; align-items: stretch; min-width: 0; }
+    #gates li+li { border-top: 1px solid var(--rule); }
+    #gates li button { border: 0; border-radius: 0; min-height: 2rem; background: transparent; }
+    #gates .gate-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: .45rem;
+      text-align: left; justify-content: space-between; }
+    #gates .gate-row:hover { background: #28373e; }
+    #gates .gate-row[aria-pressed="true"] { background: #314331; color: #dff1c0; }
+    .gene { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .count { color: var(--preview); white-space: nowrap; font: .8rem Consolas, "Courier New", monospace; }
+    .remove { flex: none; color: var(--muted); }
+    #export { width: 100%; }
+    #status { font-weight: 600; }
+    @media (max-width: 760px) {
+      body { height: auto; overflow: visible; }
+      main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+      aside { min-height: 0; border-left: 0; border-top: 1px solid var(--rule); }
+      #plot, .telemetry { width: 100%; }
+      button, select, input, #gates li button { min-height: 2.35rem; }
+      #gates { flex: auto; max-height: 18rem; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>PRISM Gate Editor</h1><p id="run"></p></header>
+  <main>
+    <section class="stage" aria-label="Colour-space plot">
+      <div class="controls">
+        <label>Layer<select id="layer"></select></label>
+        <label>View<select id="view"><option value="1">Density</option><option value="0">Scatter</option></select></label>
+        <label>Tool<select id="tool"><option value="polygon">Polygon</option><option value="lasso">Lasso</option><option value="pan">Pan</option></select></label>
+        <div class="buttons" aria-label="Zoom"><button id="zoom-in">+</button><button id="zoom-out">−</button><button id="fit">Fit</button></div>
+        <label id="selection-control" hidden><input id="show-selection" type="checkbox" checked>Selection</label>
+      </div>
+      <div id="plot">
+        <img id="background" alt="Colour-space plot">
+        <img id="selection" alt="" hidden>
+        <canvas id="overlay" width="800" height="700" tabindex="0" aria-label="Draw polygon vertices on the plot"></canvas>
+      </div>
+      <div class="telemetry"><p id="position" aria-hidden="true">CD₁, CD₂</p>
+        <p id="preview-status" role="status" hidden></p></div>
+    </section>
+    <aside>
+      <details id="layer-adjust" hidden>
+        <summary>Adjust layers</summary>
+        <canvas id="layer-histogram" width="320" height="85" aria-label="Layer score histogram"></canvas>
+        <div id="layer-fields"></div>
+        <button id="reset-layers">Restore run split</button>
+      </details>
+      <h2>Draw a gate</h2>
+      <p id="active-target"></p>
+      <select id="target" hidden aria-label="Target"></select>
+      <label id="mode-control" hidden>Result<select id="mode"><option value="gates_only">Gated spots only</option><option value="trim">Trim existing calls</option><option value="relabel">Relabel selected spots</option></select></label>
+      <p>Click vertices or draw a lasso. Select an existing gate to edit it.</p>
+      <div class="buttons">
+        <button id="finish">Close polygon</button>
+        <button id="undo">Undo vertex</button>
+        <button id="clear">Clear</button>
+      </div>
+      <p id="status" role="status"></p>
+      <label>Targets<input id="target-search" type="search" placeholder="Probe or gene" autocomplete="off"></label>
+      <ol id="gates"></ol>
+      <label>Reopen gates<input id="import" type="file" accept="application/json,.json"></label>
+      <button id="export">Download gates</button>
+      <button class="primary" id="download" hidden>Apply and download results</button>
+    </aside>
+  </main>
+  <script src="manifest.js"></script>
+  <script src="gate_editor.js" defer></script>
+</body>
+</html>

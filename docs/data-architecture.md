@@ -94,8 +94,8 @@ Configs name channels `cyc_<cycle>_<channel>.tif` in all three layouts; on a mos
 Contains spot-detection, intensity, and gene-calling results:
 - `position.csv`: spot coordinates (`index`, `Y`, `X`) — from `readout.py`
 - `intensity.csv`: per-channel raw intensities (`index` + one column per channel) — from `readout.py`
-- `mapping.csv`: per-spot gene assignments and probabilities — from `gene_calling.py`
-- `intensity_corrected.csv`: unmixed intensities with fluorophore names — from `gene_calling.py`
+- `mapping_gmm.csv`: per-spot gene assignments and probabilities — from the configured run driver
+- `intensity_corrected.csv`: unmixed intensities with fluorophore names — from the configured run driver
 - `readout_params.yaml`, `readout.log`: run parameters and log
 
 #### Segmented Directory
@@ -149,9 +149,9 @@ visual_dir = src_dir / 'visualization'      # figures
 ### Processing Pipeline
 1. **Raw Images → `stitched/`** — handled upstream by `spatial_img_core` (companion package, not yet public): focal stacking → illumination correction → resize → registration → stitching.
 2. **Stitched Images → `readout/position.csv` + `intensity.csv`** — `scripts/readout.py`.
-3. **`intensity.csv` → `readout/mapping.csv`** — `scripts/gene_calling.py`.
+3. **`intensity.csv` → `readout/mapping_gmm.csv`** — `python -m prism.pipeline --config run.yaml`.
 4. **DAPI → `segmented/dapi_centroids.csv`** — `scripts/segment_dapi.py`.
-5. **`mapping.csv` + `dapi_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
+5. **`mapping_gmm.csv` + `dapi_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
 
 ### File Dependencies
 - Spot detection requires stitched images

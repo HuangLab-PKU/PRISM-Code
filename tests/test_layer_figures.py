@@ -16,7 +16,7 @@ from prism.gene_calling.layer_figures import export_manual_gate_layers
 def test_shared_exporter_keeps_screen_sized_pairs_and_exact_mapping(tmp_path):
     data = pd.DataFrame({'color_dim_1': [-.3, .2, .1],
                          'color_dim_2': [.1, .3, -.1],
-                         'ch3/A': [.2, 1., 1.], 'G_layer': [0, 1, 1]})
+                         'chn04/A': [.2, 1., 1.], 'G_layer': [0, 1, 1]})
     result = ClassificationResult(labels=np.array([1, 16, -1]))
     # A user-wide tight-save setting must not change the gate's pixel extent.
     with plt.rc_context({'savefig.bbox': 'tight'}):

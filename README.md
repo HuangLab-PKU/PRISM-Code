@@ -35,6 +35,8 @@ pip install -e .
 - (Optional) GPU for StarDist segmentation or PoSTcode gene calling — see [installation guide](docs/installation.md)
 - (Optional) `spatial_img_core` for the upstream raw-image → stitched-image steps. It is **not yet public**; request access from the authors at **huanglab111@gmail.com**.
 
+Run a configured profile with `python -m prism.pipeline --config run.yaml`. See [run configuration](docs/run-pipeline.md) and [manual gating](docs/manual_gating.md).
+
 ## Complete Workflow Overview
 
 The PRISM code consists of the following post-stitching components: **readout**, **gene_calling**, **cell_segmentation**, and downstream **analysis** (cell typing, subcellular). Upstream steps (probe design → experiment → raw images → stitched images) are handled by the [`probe_designer`](https://github.com/tangmc0210/probe_designer) and `spatial_img_core` packages. `probe_designer` is public; `spatial_img_core` is **not yet public** — request access at **huanglab111@gmail.com**.

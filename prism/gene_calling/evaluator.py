@@ -47,7 +47,7 @@ class ClassificationEvaluator:
         """
         Plot overview histograms of channel ratio distributions using standard chn naming.
 
-        Shows histograms for ch1/A, ch2/A, ch3/A, ch4/A in four rows.
+        Shows histograms for chn03/A, chn01/A, chn04/A, chn02/A in four rows.
         """
         import matplotlib.pyplot as plt
 
@@ -62,10 +62,10 @@ class ClassificationEvaluator:
             fig, ax = plt.subplots(ncols=1, nrows=4, figsize=(7, 5))
             ax_tmp = ax
 
-        ax_tmp[0].hist(bins=bins, x=df["ch1/A"])
-        ax_tmp[1].hist(bins=bins, x=df["ch2/A"])
-        ax_tmp[2].hist(bins=bins, x=df["ch3/A"])
-        ax_tmp[3].hist(bins=bins, x=df["ch4/A"])
+        ax_tmp[0].hist(bins=bins, x=df["chn03/A"])
+        ax_tmp[1].hist(bins=bins, x=df["chn01/A"])
+        ax_tmp[2].hist(bins=bins, x=df["chn04/A"])
+        ax_tmp[3].hist(bins=bins, x=df["chn02/A"])
         plt.tight_layout()
 
         saved_path = None
@@ -262,7 +262,7 @@ class ClassificationEvaluator:
             )
             
         # 3. Channel ratio distributions
-        ratio_cols = ["ch1/A", "ch2/A", "ch3/A", "ch4/A"]
+        ratio_cols = ["chn03/A", "chn01/A", "chn04/A", "chn02/A"]
         available_ratios = [col for col in ratio_cols if col in data.columns]
         if available_ratios:
             plot_paths["ratio_distributions"] = self._plot_ratio_distributions(
@@ -409,14 +409,14 @@ class ClassificationEvaluator:
         ax_scatter.set_ylim(yrange)
         ax_scatter.set_title("Channel Space - All Points")
 
-        # Plot 2: color_dim_1 vs ch3/A (layering channel)
+        # Plot 2: color_dim_1 vs chn04/A (layering channel)
         ax_scatter = ax[1, 0]
         for label in unique_labels:
             mask = plot_labels == label
             if mask.any():
                 ax_scatter.scatter(
                     plot_data.loc[mask, "color_dim_1"],
-                    plot_data.loc[mask, "ch3/A"],
+                    plot_data.loc[mask, "chn04/A"],
                     c=[label_to_color[label]],
                     s=s,
                     alpha=alpha,
@@ -425,24 +425,24 @@ class ClassificationEvaluator:
         if unlabeled_mask.any():
             ax_scatter.scatter(
                 plot_data.loc[unlabeled_mask, "color_dim_1"],
-                plot_data.loc[unlabeled_mask, "ch3/A"],
+                plot_data.loc[unlabeled_mask, "chn04/A"],
                 c="gray",
                 s=s,
                 alpha=alpha,
             )
 
         ax_scatter.set_xlim(xrange)  # Fixed x limits for color_dim_1
-        ax_scatter.set_ylim([-0.2, 2.0])  # Fixed range for ch3/A
-        ax_scatter.set_title("color_dim_1 vs ch3/A (Layering Channel)")
+        ax_scatter.set_ylim([-0.2, 2.0])  # Fixed range for chn04/A
+        ax_scatter.set_title("color_dim_1 vs chn04/A (Layering Channel)")
 
-        # Plot 3: color_dim_2 vs ch3/A (layering channel)
+        # Plot 3: color_dim_2 vs chn04/A (layering channel)
         ax_scatter = ax[0, 1]
         for label in unique_labels:
             mask = plot_labels == label
             if mask.any():
                 ax_scatter.scatter(
                     plot_data.loc[mask, "color_dim_2"],
-                    plot_data.loc[mask, "ch3/A"],
+                    plot_data.loc[mask, "chn04/A"],
                     c=[label_to_color[label]],
                     s=s,
                     alpha=alpha,
@@ -451,15 +451,15 @@ class ClassificationEvaluator:
         if unlabeled_mask.any():
             ax_scatter.scatter(
                 plot_data.loc[unlabeled_mask, "color_dim_2"],
-                plot_data.loc[unlabeled_mask, "ch3/A"],
+                plot_data.loc[unlabeled_mask, "chn04/A"],
                 c="gray",
                 s=s,
                 alpha=alpha,
             )
 
         ax_scatter.set_xlim(yrange)  # Fixed x limits for color_dim_2
-        ax_scatter.set_ylim([-0.2, 2.0])  # Fixed range for ch3/A
-        ax_scatter.set_title("color_dim_2 vs ch3/A (Layering Channel)")
+        ax_scatter.set_ylim([-0.2, 2.0])  # Fixed range for chn04/A
+        ax_scatter.set_title("color_dim_2 vs chn04/A (Layering Channel)")
 
         # Prepare G_layer array aligned with plot_data if using true G_layer panels
         plot_g_layer = plot_data.get("G_layer", np.zeros(len(plot_data), dtype=int))
@@ -481,7 +481,7 @@ class ClassificationEvaluator:
             if faux_layer_by_label:
                 ax_scatter.set_title(layer_titles[layer])
             else:
-                # For PRISM-style panels where G_layer encodes ch3 layer (0/1),
+                # For PRISM-style panels where G_layer encodes chn04 layer (0/1),
                 # use more meaningful titles "chn3=0" / "chn3=1" when applicable.
                 unique_layers = np.unique(plot_g_layer)
                 if np.array_equal(np.sort(unique_layers[unique_layers >= 0]), np.array([0, 1])):
@@ -558,7 +558,7 @@ class ClassificationEvaluator:
                 indistinguishable from a real one, so a schema mismatch has to
                 fail here rather than produce a plot of noise.
         """
-        required_cols = ["color_dim_1", "color_dim_2", "ch3/A", "G_layer"]
+        required_cols = ["color_dim_1", "color_dim_2", "chn04/A", "G_layer"]
         missing = [col for col in required_cols if col not in data.columns]
         if missing:
             raise ValueError(
@@ -861,7 +861,7 @@ class QuantitativeEvaluator:
         intensity: pd.DataFrame,
         start_label: int = 0,
         num_per_layer: int = 15,
-        channels: List[str] = ["ch1/A", "ch2/A", "ch3/A", "ch4/A"],
+        channels: List[str] = ["chn03/A", "chn01/A", "chn04/A", "chn02/A"],
     ) -> Tuple[pd.DataFrame, np.ndarray]:
         """
         Calculate cumulative distribution functions for each cluster.
@@ -1040,7 +1040,7 @@ class QuantitativeEvaluator:
         intensity: pd.DataFrame,
         num_per_layer: int = 15,
         G_layer: int = 2,
-        channels: List[str] = ["ch1/A", "ch2/A", "ch3/A", "ch4/A"],
+        channels: List[str] = ["chn03/A", "chn01/A", "chn04/A", "chn02/A"],
         p_thre_list: List[float] = [0.1, 0.5],
     ) -> Dict[str, Any]:
         """
