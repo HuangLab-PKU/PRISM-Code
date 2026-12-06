@@ -40,3 +40,8 @@ Target: retain exp20 PRISM46 numerical behaviour and make one supported route fr
 7. [ ] Release disposition. Preserve the NBT tag. The integrated candidate
    replaces the overlapping #9/#10 changes once reviewed and links the two
    issue fixes. A GitHub merge or tagged release is recorded independently.
+
+The final local regression passed 128 tests with 3 optional skips. The candidate
+is recorded in [draft PR #11](https://github.com/HuangLab-PKU/PRISM-Code/pull/11).
+PRs #9 and #10 are closed as superseded with their source branches preserved.
+Issues #5 and #7 are linked for closure when the replacement merges.
