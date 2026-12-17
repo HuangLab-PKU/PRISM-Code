@@ -96,7 +96,7 @@ Configs name channels `cyc_<cycle>_<channel>.tif` in all three layouts; on a mos
 Contains spot-detection, intensity, and gene-calling results:
 - `position.csv`: spot coordinates (`index`, `Y`, `X`) — from `readout.py`
 - `intensity.csv`: per-channel raw intensities (`index` + one column per channel) — from `readout.py`
-- `mapping_gmm.csv`: per-spot gene assignments and probabilities — from the configured run driver
+- `mapping_suggested.csv` (assisted), `mapping_automatic.csv` (automatic), `mapping_gmm.csv` (legacy): per-spot gene assignments and probabilities — from the configured run driver
 - `channel_manifest.json`: channel identities and acquisition metadata for v2 PRISM runs
 - `readout_params.yaml`: run parameters. The detection log lives in `../logs/readout/readout.log`.
 
@@ -151,9 +151,9 @@ visual_dir = src_dir / 'visualization'      # figures
 ### Processing Pipeline
 1. **Raw Images → `stitched/`** — handled upstream by `spatial_img_core` (companion package, not yet public): focal stacking → illumination correction → resize → registration → stitching.
 2. **Stitched Images → `readout/position.csv` + `intensity.csv`** — `python -m prism.pipeline --config run.yaml --stage readout`.
-3. **`intensity.csv` → `readout/mapping_gmm.csv`** — `python -m prism.pipeline --config run.yaml --stage calling`.
+3. **Post-readout processing** — `python -m prism.pipeline --config run.yaml --stage calling`. The default writes `readout/mapping_suggested.csv`. Review it before using the output.
 4. **DAPI → `segmented/*_centroids.csv`** — `scripts/segment_dapi.py`.
-5. **`mapping_gmm.csv` + `*_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
+5. **Reviewed target calls and nuclear centroids** — assign spots to cells, excluding `Other`, before constructing an expression matrix.
 
 ### File Dependencies
 - Spot detection requires stitched images

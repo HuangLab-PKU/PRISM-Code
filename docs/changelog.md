@@ -2,6 +2,8 @@
 
 # Changelog
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 This document records all notable changes to the PRISM project.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

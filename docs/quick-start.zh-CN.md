@@ -2,6 +2,8 @@
 
 # 快速开始
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 在 PRISM-Code 根目录和独立的 Python 3.10+ 环境中运行。首次使用可先看[安装说明](installation.zh-CN.md)。
 
 ## 运行 PRISM30 合成示例
@@ -21,7 +23,7 @@ python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 | 文件 | 应看到的内容 |
 | --- | --- |
 | `readout/validation.json` | 6,000 个输入点、30 个已打印槽位、完整质控图清单 |
-| `readout/mapping_gmm.csv` | 每个调用点一行，使用 `index` 关联坐标 |
+| `readout/mapping_suggested.csv` | 每个输入点一行，按 `index` 关联坐标。复核 `call_source` 和建议门 |
 | `readout/figures/` | 13 张 PNG，包括四张 800 × 700 手圈图和坐标元数据 `layer_figures.yaml` |
 | `readout/readout_qc.png`、`readout/gene_calling_qc.png` | 两张[总览图](qc.zh-CN.md)及对应 JSON |
 | `logs/prism30/gene_counts.csv` | 30 个槽位的调用数 |

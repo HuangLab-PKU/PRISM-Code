@@ -2,6 +2,8 @@
 
 # Detailed Usage Guide
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 This guide walks through the full PRISM **post-stitching** workflow. PRISM starts from stitched images; the upstream raw-image → stitched-image steps live in the companion `spatial_img_core` package (**not yet public** — request access at **huanglab111@gmail.com**).
 
 All commands run from the repository root after `pip install -e .` (see the [Installation Guide](installation.md)).
@@ -70,7 +72,7 @@ For confocal / light-sheet 3D stacks, we recommend [AIRLOCALIZE](https://github.
 
 Run `python -m prism.pipeline --config run.yaml` using an explicit numerical profile and its acquisition metadata. See [Run PRISM](run-pipeline.md) for the configuration, input variants and resume behaviour.
 
-GMM writes `readout/mapping_gmm.csv` and VIS PoSTcode writes `readout/mapping_postcode.csv`. Each records spot identity, position, assignment and any reported probability. See [Automatic QC](qc.md) and [Manual gating](manual_gating.md).
+Assisted review writes `readout/mapping_suggested.csv`. Automatic review writes `readout/mapping_automatic.csv`. Legacy GMM and VIS retain `mapping_gmm.csv` and `mapping_postcode.csv` respectively. See [QC](qc.md) and [manual review](review.md).
 
 ## 5. Cell Segmentation
 
@@ -90,7 +92,7 @@ Options: `--base-dir`, `--nucleus-image` (default `cyc_1_DAPI.tif`), `--method` 
 
 ## 6. Cell-by-Gene Matrix & Cell Typing
 
-The expression matrix assigns each RNA spot (`mapping_gmm.csv` for GMM runs) to its nearest nucleus (`*_centroids.csv`). This step, together with cell typing and downstream spatial analysis, is done in `notebooks/cell_typing_and_analysis.ipynb` (and `notebooks/co-expression_analysis.ipynb` for co-expression). If you have a better assignment strategy for your data, you can substitute it here.
+Use the reviewed mapping and filter to target spots (`probe > 0`) before assigning them to nuclei. The [analysis notebooks](../notebooks/README.md) illustrate nearest-nucleus assignment and alternative analyses.
 
 ## Additional Resources
 

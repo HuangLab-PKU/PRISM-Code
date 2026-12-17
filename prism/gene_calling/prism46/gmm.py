@@ -74,7 +74,7 @@ def run(context):
             gmm, gmm_labels, gmm_conf = apply_gmm(
                 reduced_features, num_clusters=len(centroids_init), means_init=centroids_init)
         else:
-            from ..prism31.anchored import AnchoredMixture
+            from ..anchored import AnchoredMixture
             projection = np.concatenate([CD_1_proj, CD_2_proj], axis=1)
             xy = reduced_features.to_numpy() @ projection
             sample = filtered_data["index"].to_numpy() % 127 == 0

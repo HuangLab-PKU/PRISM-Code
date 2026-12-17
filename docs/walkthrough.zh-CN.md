@@ -20,7 +20,7 @@ python -m prism.pipeline --config practice/image.yaml --run-id IMAGE --stage cal
 python -m prism.pipeline --config practice/image.yaml --run-id IMAGE --resume
 ```
 
-`practice/IMAGE_processed/readout/position.csv` 应有 3,000 个检测点，`mapping_gmm.csv` 应有 3,000 个调用点。恢复时应跳过四个已通过的阶段。打开[15 张质控图](qc.zh-CN.md)，先检查原始点云和两层密度图。
+`practice/IMAGE_processed/readout/position.csv` 应有 3,000 个检测点，`mapping_suggested.csv` 应有 3,000 行建议记录。恢复时应跳过四个已通过的阶段。打开[15 张质控图](qc.zh-CN.md)，先检查原始点云和两层密度图。
 
 ## 3. 在浏览器中画门
 
@@ -28,7 +28,7 @@ python -m prism.pipeline --config practice/image.yaml --run-id IMAGE --resume
 python -m prism.gating --config practice/image.yaml serve --port 8765
 ```
 
-打开 http://127.0.0.1:8765/ ，选择 **Layer 1**、**Density**、**PR1 PRISM_01**、**Polygon**、**Gated spots only**。圈住三角形最上方孤立的一团，不碰下一排。按 **Close polygon**，本示例应选中 98 个点。分别用 **Download gates**、**Apply and download results** 下载并另存为 `practice/manual.json`、`practice/hosted.zip`。用 **Reopen gates** 重开 JSON。按 Ctrl+C 停止服务。
+打开 http://127.0.0.1:8765/ ，点击 **Start blank** 清空自动建议，再选择 **Layer 1**、**Density**、**PR1 PRISM_01**、**Polygon**。圈住三角形最上方孤立的一团，不碰下一排。按 **Close polygon**，本示例应选中 98 个点。分别用 **Download gates**、**Apply and download results** 下载并另存为 `practice/manual.json`、`practice/hosted.zip`。用 **Reopen gates** 重开 JSON。按 Ctrl+C 停止服务。
 
 ## 4. 回放与离线复核
 
@@ -44,7 +44,7 @@ python -m http.server 8766 --bind 127.0.0.1 --directory practice/review
 python -m prism.gating --config practice/image.yaml apply-masks --bundle practice/review --mask 2-layer1.png 1 practice/mask_1.png --output practice/png_calls.csv
 ```
 
-比较两份 CSV 和 ZIP 内 `mapping_manual.csv` 的 `index` 集合。完整圈住目标簇时，三者应为同样的 98 个点，后验值留空。重复导出请用新文件名。
+先筛选 `probe > 0`，再比较两份 CSV 和 ZIP 内 `mapping_manual.csv` 的 `index` 集合。完整圈住目标簇时，三者应为同样的 98 个点，后验值留空。重复导出请用新文件名。
 
 ## 5. 核分割与点表导入
 

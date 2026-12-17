@@ -10,6 +10,7 @@ import pandas as pd
 import yaml
 
 from .acquisition import load_acquisition_profile
+from .review import contract
 
 
 @dataclass(frozen=True)
@@ -22,9 +23,10 @@ class Profile:
     layer_axis: str = "chn04"
 
 
-DEFAULT_PROFILE = "prism30_codebook_v1"
+DEFAULT_PROFILE = contract.PROFILE
 
 PROFILES = {
+    contract.PROFILE: Profile(30, 2, "prism30", "prism30_raw_identity_v1"),
     "prism30_codebook_v1": Profile(30, 2, "prism30", "prism30_raw_identity_v1"),
     "prism31_legacy_v1": Profile(31, 2, "prism31", "prism31_legacy_optics_v1"),
     "prism46_v1": Profile(46, 3, "prism46", "prism46_exp20_optics_v1"),
@@ -61,6 +63,10 @@ class RunContext:
     acquisition_sha256: str | None
     config_sha256: str
     panel_sha256: str
+
+    @property
+    def review(self):
+        return self.config["profile"] == contract.PROFILE
 
     @property
     def channel_manifest(self):
@@ -145,23 +151,30 @@ def load_context(config_path):
     options = config.get("calling")
     if options is None:
         options = {}
-    allowed = set() if profile.implementation in {"prism30", "prism64"} else {
-        "sg", "pure_g_ratio", "confidence_threshold", "bin_px",
-    }
-    if profile.implementation == "prism31":
-        allowed.add("gmm_max_shift_fraction")
-    if not isinstance(options, dict) or set(options) - allowed:
-        raise ValueError("Unsupported calling override")
-    if any(type(value) not in {int, float} for value in options.values()):
-        raise ValueError("Calling overrides must be numeric")
-    for key in ("sg", "pure_g_ratio", "bin_px"):
-        if key in options and (not np.isfinite(options[key]) or options[key] <= 0):
-            raise ValueError(f"{key} must be finite and positive")
-    if not 0 <= options.get("confidence_threshold", .8) <= 1:
-        raise ValueError("confidence_threshold must be in [0, 1]")
-    limit = options.get("gmm_max_shift_fraction")
-    if limit is not None and not 0 <= float(limit) < .5:
-        raise ValueError("gmm_max_shift_fraction must be in [0, 0.5)")
+    if config["profile"] == contract.PROFILE:
+        contract.check_config(config)
+        if any(gene.casefold() == "other" for gene in table.gene):
+            raise ValueError("Other is reserved for unassigned spots")
+    elif "mode" in config or "template" in config:
+        raise ValueError("mode and template require prism30_review_v1")
+    else:
+        allowed = set() if profile.implementation in {"prism30", "prism64"} else {
+            "sg", "pure_g_ratio", "confidence_threshold", "bin_px",
+        }
+        if profile.implementation == "prism31":
+            allowed.add("gmm_max_shift_fraction")
+        if not isinstance(options, dict) or set(options) - allowed:
+            raise ValueError("Unsupported calling override")
+        if any(type(value) not in {int, float} for value in options.values()):
+            raise ValueError("Calling overrides must be numeric")
+        for key in ("sg", "pure_g_ratio", "bin_px"):
+            if key in options and (not np.isfinite(options[key]) or options[key] <= 0):
+                raise ValueError(f"{key} must be finite and positive")
+        if not 0 <= options.get("confidence_threshold", .8) <= 1:
+            raise ValueError("confidence_threshold must be in [0, 1]")
+        limit = options.get("gmm_max_shift_fraction")
+        if limit is not None and not 0 <= float(limit) < .5:
+            raise ValueError("gmm_max_shift_fraction must be in [0, 0.5)")
 
     readout_dir = config.get("readout_config_dir")
     if readout_dir and config.get("readout_import"):

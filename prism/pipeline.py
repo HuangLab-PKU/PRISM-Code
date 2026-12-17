@@ -11,12 +11,15 @@ import traceback
 import yaml
 
 from .channels import PRISM_CHANNELS
+from .review import contract
 from .run_context import load_context
 
 STAGES = ('readout', 'preprocess', 'gmm', 'annotate', 'validate')
 
 
 def stages_for(ctx):
+    if ctx.review:
+        return contract.stages(ctx)
     return tuple(stage for stage in STAGES
                  if stage != 'preprocess' or ctx.profile.implementation in {'prism31', 'prism46'})
 
@@ -48,6 +51,8 @@ def diagnostic_figures(ctx, stage):
 
 
 def outputs_for(ctx, stage):
+    if ctx.review and stage in {"prepare", "suggest"}:
+        return contract.outputs(ctx, stage)
     if stage == 'gmm':
         return ('intensity_labeled.csv', 'figures/layer_figures.yaml',
                 *diagnostic_figures(ctx, stage),
@@ -91,7 +96,9 @@ def recipe(ctx):
     if (config_hash, panel_hash, acquisition_hash) != (
             ctx.config_sha256, ctx.panel_sha256, ctx.acquisition_sha256):
         raise ValueError("Run recipe drift: config, panel or acquisition changed after loading")
+    template = ctx.config.get("template")
     return {'run_id': ctx.run_id, 'profile': ctx.config['profile'],
+            **({'template_sha256': digest(ctx.resolve(template))} if template else {}),
             'acquisition_sha256': acquisition_hash,
             'codebook_sha256': (digest(ctx.resolve(ctx.config['codebook']))
                                 if 'codebook' in ctx.config else None),
@@ -100,20 +107,33 @@ def recipe(ctx):
                                       if ctx.readout_config_dir else None)}
 
 
+def inputs_for(ctx, stage):
+    """Pin file inputs in addition to the shared recipe and predecessor receipts."""
+    if stage == "readout":
+        return ()
+    if stage == "validate":
+        return tuple(name for prior in stages_for(ctx)[:-1] for name in outputs_for(ctx, prior))
+    if ctx.review:
+        return ("position.csv", *contract.PREPARE) if stage == "suggest" else ("intensity.csv", "position.csv")
+    if stage == "preprocess":
+        return ("position.csv", "intensity.csv")
+    if ctx.profile.implementation in {"prism30", "prism64"}:
+        return ("intensity.csv", "position.csv") if stage == "gmm" else ("position.csv", "intensity_labeled.csv")
+    if stage == "gmm":
+        return outputs_for(ctx, "preprocess")
+    if stage == "annotate":
+        return ("position.csv", "params.yaml", "intensity_labeled.csv", "intensity_G.csv")
+    raise ValueError(stage)
+
+
 def identity(ctx, stage):
     package = Path(__file__).parent
     code = {str(p.relative_to(package)): digest(p) for p in sorted(package.rglob('*.py'))
             if p.name not in {'gating.py', 'gating_server.py'}}
-    required = {'readout': [], 'preprocess': ['position.csv', 'intensity.csv'],
-                'gmm': list(outputs_for(ctx, 'preprocess')),
-                'annotate': ['position.csv', 'params.yaml', 'intensity_labeled.csv', 'intensity_G.csv'],
-                'validate': [n for s in stages_for(ctx)[:-1] for n in outputs_for(ctx, s)]}[stage]
-    if ctx.profile.implementation in {'prism30', 'prism64'}:
-        if stage == 'gmm':
-            required = ['intensity.csv', 'position.csv']
-        elif stage == 'annotate':
-            required = ['position.csv', 'intensity_labeled.csv']
+    required = inputs_for(ctx, stage)
     source = {name: pin(product(ctx, name)) for name in required}
+    if ctx.review and stage in {"suggest", "validate"}:
+        code["gating.py"] = digest(package / "gating.py")
     if stage == 'readout' and 'readout_import' in ctx.config:
         spec = ctx.config['readout_import']
         source.update({name: pin(ctx.resolve(spec[name]))
@@ -147,6 +167,9 @@ def validate_readout(ctx):
 
 
 def validate(ctx, audit=False):
+    if ctx.review:
+        from .review.workflow import validate_review
+        return validate_review(ctx, audit)
     import numpy as np
     import pandas as pd
     from PIL import Image
@@ -301,6 +324,14 @@ def execute(ctx, stage, resume=False, audit=False):
             save(ctx.read_dir / 'channel_manifest.json', ctx.channel_manifest)
         if audit:
             validate_readout(ctx)
+    elif stage in ("prepare", "suggest"):
+        from .review.workflow import prepare, suggest
+        if stage == "prepare":
+            if audit:
+                validate_readout(ctx)
+            prepare(ctx)
+        else:
+            suggest(ctx)
     elif stage in ('preprocess', 'gmm', 'annotate'):
         if stage == 'preprocess' and audit:
             validate_readout(ctx)
@@ -339,15 +370,17 @@ def execute(ctx, stage, resume=False, audit=False):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--config', type=Path, required=True,
-                    help='Run YAML (default profile: prism30_codebook_v1)')
+                    help='Run YAML (default: prism30_review_v1, assisted)')
     ap.add_argument('--run-id', help='Assert the explicit run identity (also visible to live-reader checks)')
-    ap.add_argument('--stage', choices=(*STAGES, 'all', 'calling'), default='all')
+    ap.add_argument('--stage', choices=(*STAGES, 'prepare', 'suggest', 'all', 'calling'), default='all')
     ap.add_argument('--resume', action='store_true')
     ap.add_argument('--audit', action='store_true',
                     help='Opt in to full-table readback and before/after source comparison')
     args = ap.parse_args(argv)
     recipe = yaml.safe_load(args.config.read_text(encoding='utf-8-sig'))
     if isinstance(recipe, dict) and recipe.get('profile') == 'vis31_5bit_single_acquisition_v1':
+        if "mode" in recipe or "template" in recipe:
+            ap.error("PRISM review options do not apply to VIS")
         if args.resume or args.audit or args.stage not in ('all', 'calling', 'validate'):
             ap.error('VIS uses saved readout; select calling or validate for QC-only recovery')
         from .vis_pipeline import main as run_vis

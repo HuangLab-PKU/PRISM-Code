@@ -2,6 +2,8 @@
 
 # Quick start
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 Start in the PRISM-Code checkout with Python 3.10 or newer. The [installation guide](installation.md) covers optional detectors, mosaic formats and segmentation.
 
 ## Run a synthetic example
@@ -21,7 +23,7 @@ Look under `prism_demo/DEMO_processed/`.
 | Check | Expected result |
 | --- | --- |
 | `readout/validation.json` | 6,000 input spots, 30 printed slots and the diagnostic figure list |
-| `readout/mapping_gmm.csv` | One row per called spot. Join to positions by `index`, since filtering changes the row count. |
+| `readout/mapping_suggested.csv` | One draft row per input ID. Check `call_source` and review gates before use. |
 | `readout/figures/` | 13 PNGs including four 800 × 700 plots, `1-layer1.png` through `2-layer2.png` |
 | `readout/readout_qc.png` and `readout/gene_calling_qc.png` | [QC reports](qc.md) with matching JSON files |
 | `logs/prism30/gene_counts.csv` | Counts for all 30 slots |

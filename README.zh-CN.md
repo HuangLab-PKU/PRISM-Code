@@ -2,6 +2,8 @@
 
 # PRISM Code
 
+PRISM30 默认使用[辅助复核](docs/review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 PRISM 通过单轮成像中的颜色与强度组合识别 RNA。输入拼接图像或逐点原始强度表，输出每个点的基因判定、颜色空间图和质控报告。DAPI 分割可单独运行。
 
 [正式论文](https://doi.org/10.1038/s41587-025-02883-7) · [预印本](https://doi.org/10.1101/2024.06.29.601330) · [使用文档](docs/README.zh-CN.md) · [更新记录](docs/changelog.zh-CN.md)
@@ -20,7 +22,7 @@ python -m examples.prism30_demo prism_demo
 python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 ```
 
-在 `prism_demo/DEMO_processed/readout/` 下查看 `mapping_gmm.csv` 和 `validation.json`。先打开 `figures/ColorSpace_3view.png` 看原始点云，再逐层比较散点图和密度图。[快速开始](docs/quick-start.zh-CN.md)列出了验收标准。
+在 `prism_demo/DEMO_processed/readout/` 下查看 `mapping_suggested.csv` 和 `validation.json`。先打开 `figures/ColorSpace_3view.png` 看原始点云，再逐层比较散点图和密度图。[快速开始](docs/quick-start.zh-CN.md)列出了验收标准。
 
 [从图像到手圈的完整示例](docs/walkthrough.zh-CN.md)覆盖检测、手圈、掩膜回放和分割。
 

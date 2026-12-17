@@ -20,7 +20,7 @@ python -m prism.pipeline --config practice/image.yaml --run-id IMAGE --stage cal
 python -m prism.pipeline --config practice/image.yaml --run-id IMAGE --resume
 ```
 
-Expect 3,000 detections in `practice/IMAGE_processed/readout/position.csv` and 3,000 calls in `mapping_gmm.csv`. Resume should skip the four accepted stages. Check the [15 QC images](qc.md), starting with the raw colour space and the two layer densities.
+Expect 3,000 detections in `practice/IMAGE_processed/readout/position.csv` and 3,000 draft rows in `mapping_suggested.csv`. Resume should skip the four accepted stages. Check the [15 QC images](qc.md), starting with the raw colour space and the two layer densities.
 
 ## 3. Draw and save a gate
 
@@ -28,7 +28,7 @@ Expect 3,000 detections in `practice/IMAGE_processed/readout/position.csv` and 3
 python -m prism.gating --config practice/image.yaml serve --port 8765
 ```
 
-Open http://127.0.0.1:8765/ and choose **Layer 1**, **Density**, **PR1 PRISM_01**, **Polygon** and **Gated spots only**. Enclose the isolated top cluster without touching the next row. Click **Close polygon**. The reference fixture selected 98 points. Use **Download gates** and **Apply and download results**. Save the downloads as `practice/manual.json` and `practice/hosted.zip`. Reopen the JSON with **Reopen gates**. Stop the server with Ctrl+C.
+Open http://127.0.0.1:8765/ and click **Start blank** to practise manual drawing. Choose **Layer 1**, **Density**, **PR1 PRISM_01**, and **Polygon**. Enclose the isolated top cluster without touching the next row. Click **Close polygon**. The reference fixture selected 98 points. Use **Download gates** and **Apply and download results**. Save the downloads as `practice/manual.json` and `practice/hosted.zip`. Reopen the JSON with **Reopen gates**. Stop the server with Ctrl+C.
 
 ## 4. Replay and export offline
 
@@ -44,7 +44,7 @@ Visit http://127.0.0.1:8766/ and reopen the JSON. The static editor saves gates 
 python -m prism.gating --config practice/image.yaml apply-masks --bundle practice/review --mask 2-layer1.png 1 practice/mask_1.png --output practice/png_calls.csv
 ```
 
-Compare the `index` sets in both CSVs and `mapping_manual.csv` inside the ZIP. These should match the 98 PR1 points if the polygon enclosed the full cluster. Manual posteriors are blank. Choose new output names for another attempt.
+Filter each file to `probe > 0`. Compare the `index` sets in both CSVs and `mapping_manual.csv` inside the ZIP. These should match the 98 PR1 points if the polygon enclosed the full cluster. Manual posteriors are blank. Choose new output names for another attempt.
 
 ## 5. Segment nuclei and test table import
 

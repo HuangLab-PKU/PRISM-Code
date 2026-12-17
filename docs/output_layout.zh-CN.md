@@ -2,12 +2,14 @@
 
 # 输出目录
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 所有路径均相对于 `base_dir/<RUN_ID>_processed/`。
 
 | 目录 | 用途 |
 | --- | --- |
 | `stitched/` | 输入的拼接图像 |
-| `readout/` | `position.csv`、`intensity.csv`、`mapping_gmm.csv`、`calling_summary.yaml`、`validation.json` 和两组 QC 报告。VIS 使用 `mapping_postcode.csv` |
+| `readout/` | `position.csv`、`intensity.csv`、`mapping_suggested.csv`（辅助）、`mapping_automatic.csv`（自动）、`mapping_gmm.csv`（旧版）、`calling_summary.yaml`、`validation.json` 和两组 QC 报告。VIS 使用 `mapping_postcode.csv` |
 | `readout/figures/` | 分层图、`layer_figures.yaml`、颜色空间与计数等[质控图](qc.zh-CN.md) |
 | `logs/readout/` | 检测日志 `readout.log` |
 | `logs/prism30/` | 阶段记录、计数表 `gene_counts.csv`。其他方案按 `prism31`、`prism46`、`prism64` 或 `vis` 分开 |

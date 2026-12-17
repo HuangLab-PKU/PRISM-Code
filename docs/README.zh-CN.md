@@ -2,6 +2,8 @@
 
 # PRISM 使用文档
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 [完整实操示例](walkthrough.zh-CN.md)覆盖拼接图像读出、质控、在线手圈、离线回放和分割。
 
 第一次运行建议先[安装软件](installation.zh-CN.md)，再用 [PRISM30 合成示例](quick-start.zh-CN.md)核对输出。已有数据时可直接查看[运行配置](run-pipeline.zh-CN.md)。

@@ -17,6 +17,8 @@ import pandas as pd
 import yaml
 
 from .run_context import load_context
+from .review import contract
+from .review.geometry import band_layers
 
 MAX_GATE_BYTES = 384 * 1024
 MAX_VERTICES = 256
@@ -31,10 +33,10 @@ def digest(path):
 
 
 def implementation_fingerprint():
-    return {
-        name: digest(Path(__file__).with_name(name))
-        for name in ("gating.py", "gating_server.py", "gate_editor.html", "gate_editor.js")
-    }
+    root = Path(__file__).parent
+    files = [root / n for n in ("gating.py", "gating_server.py", "gate_editor.html", "gate_editor.js")]
+    files.extend(sorted((root / "review").glob("*.py")))
+    return {path.relative_to(root).as_posix(): digest(path) for path in files}
 
 
 def source_files(ctx):
@@ -44,7 +46,14 @@ def source_files(ctx):
     if meta["run_id"] != ctx.run_id:
         raise ValueError("Gate raster belongs to a different run")
     rasters = [f"{view}-layer{int(index)}.png" for index in meta["layers"] for view in (1, 2)]
+    extra = {}
+    if ctx.review:
+        extra = {"review": ctx.read_dir / "review.json",
+                 "codebook": ctx.resolve(ctx.config["codebook"])}
+        if contract.read_json(extra["review"])["design"] != contract.design(ctx):
+            raise ValueError("Review calibration, codebook or panel changed")
     return meta, {
+        **extra,
         "run_config": ctx.config_path,
         "coordinates": ctx.work_dir / "intensity_labeled.csv",
         "positions": ctx.read_dir / "position.csv",
@@ -118,10 +127,29 @@ def density_data(workspace):
     }
 
 
+def add_review_data(workspace, bundle):
+    if not workspace.review:
+        return
+    bundle["review"] = workspace.review
+    path = workspace.ctx.read_dir / "suggestions.json"
+    if path.is_file() and workspace.review["mode"] != "manual":
+        suggestions = contract.read_json(path)
+        if suggestions["source"] != workspace.source:
+            raise ValueError("Suggested gates no longer match this run")
+        cuts = workspace.cuts(suggestions)
+        if cuts and not bundle["server"]:
+            bundle["adjusted_density"] = {
+                k: density_counts(workspace, k, cuts) for k in workspace.rows
+            }
+        bundle["suggestions"] = suggestions
+        bundle["diagnostics"] = contract.read_json(path.with_name("gate_diagnostics.json"))
+
+
 def export_bundle(ctx, directory):
     workspace = GateWorkspace(ctx, load_baseline=False)
     bundle = manifest(ctx, workspace.source, workspace.meta)
     bundle["density"] = density_data(workspace)
+    add_review_data(workspace, bundle)
     workspace.ensure_current()
     figures = ctx.read_dir / "figures"
     directory.mkdir(parents=True, exist_ok=False)
@@ -186,6 +214,7 @@ class GateWorkspace:
         if ctx.acquisition_path:
             self.stamps[ctx.acquisition_path] = _stamp(ctx.acquisition_path)
         self.source, _ = gate_source(ctx)
+        self.review = contract.read_json(paths["review"]) if ctx.review else None
         fields = pd.read_csv(paths["coordinates"], nrows=0).columns
         score_name = next((name for name in ("layer_value", "chn04/A", "G/A")
                            if name in fields), None)
@@ -224,7 +253,34 @@ class GateWorkspace:
             self.raster_pixels[rows] = pixels[:, 1] * raster[0] + pixels[:, 0]
         self.score = spots[score_name].to_numpy(float) if score_name else None
         self.score_info = None
-        if self.score is not None:
+        if self.review:
+            if (len(spots) + self.review["intensity_excluded"] != self.review["input"]
+                    or not spots.label.eq(0).all()):
+                raise ValueError("Review points must preserve neutral, pre-fit identities")
+            # Intensity exclusions never enter this table. Keep the open band
+            # selectable when the reviewer moves either boundary.
+            if self.score is None or not np.isfinite(self.score).all():
+                raise ValueError("Every review point needs a finite layer score")
+            band = self.review["design"]["geometry"]["layer_band"]
+            if not np.array_equal(band_layers(self.score, band), self.layers):
+                raise ValueError("Stored layers disagree with the original band")
+            if (not np.isfinite(self.points).all() or (self.points < self.lower).any()
+                    or (self.points > self.upper).any()):
+                raise ValueError("Invalid projected colour coordinates")
+            gap = np.flatnonzero(self.layers == -1)
+            normalized = (self.points[gap] - self.lower) / (self.upper - self.lower)
+            normalized[:, 1] = 1 - normalized[:, 1]
+            pixels = np.clip((normalized * raster).astype(int), 0, raster - 1)
+            self.raster_pixels[gap] = pixels[:, 1] * raster[0] + pixels[:, 0]
+            self.score_rows = np.argsort(self.points[:, 0])
+            self.score_xs = self.points[self.score_rows, 0]
+            self.score_outside = np.empty(0, dtype=int)
+            # Limit the histogram viewport only. Outliers enter the last bin.
+            high = max(float(np.quantile(self.score, .995)), band[1] * 1.5)
+            counts, edges = np.histogram(np.minimum(self.score, high), bins=96, range=(0, high))
+            self.score_info = dict(range=[0, high], cuts=band, band=True,
+                                   histogram=counts.tolist(), edges=edges.tolist())
+        elif self.score is not None:
             eligible = np.concatenate(assigned_rows)
             values = self.score[eligible]
             cuts = self.meta.get("G_layer_cuts", [])
@@ -249,7 +305,7 @@ class GateWorkspace:
         path = ctx.read_dir / "mapping_gmm.csv"
         self.baseline = None
         self.baseline_sha256 = None
-        if load_baseline and path.is_file():
+        if load_baseline and not ctx.review and path.is_file():
             self.stamps[path] = _stamp(path)
             self.baseline_sha256 = digest(path)
             baseline = pd.read_csv(path, usecols=["index", "Y", "X", "Gene",
@@ -266,20 +322,29 @@ class GateWorkspace:
         if value is None:
             return None
         if (self.score_info is None or not isinstance(value, list)
-                or len(value) != len(self.rows) - 1
+                or len(value) != len(self.score_info["cuts"])
                 or any(type(cut) not in {int, float} or not np.isfinite(cut) for cut in value)
                 or not np.all(np.diff(value) > 0)):
             raise ValueError("Layer cuts must be finite, ordered and match the number of layers")
         low, high = self.score_info["range"]
-        if not all(low < cut < high for cut in value):
+        if not self.review and not all(low < cut < high for cut in value):
             raise ValueError("Layer cuts must fall within the recorded score range")
+        if self.review and value[0] < 0:
+            raise ValueError("Layer band cannot be negative")
         return tuple(value)
+
+    def layer_numbers(self, rows, cuts):
+        if cuts is None:
+            return self.layers[rows]
+        if self.review:
+            return band_layers(self.score[rows], cuts)
+        return np.searchsorted(cuts, self.score[rows], side="right")
 
     def layer_rows(self, layer, cuts):
         if cuts is None:
             return self.rows[layer], self.outside[layer]
-        rows = self.score_rows[np.searchsorted(cuts, self.score[self.score_rows], side="right") == layer]
-        outside = np.count_nonzero(np.searchsorted(cuts, self.score[self.score_outside], side="right") == layer)
+        rows = self.score_rows[self.layer_numbers(self.score_rows, cuts) == layer]
+        outside = np.count_nonzero(self.layer_numbers(self.score_outside, cuts) == layer)
         return rows, int(outside)
 
     def select(self, layer, vertices, cuts=None):
@@ -296,7 +361,7 @@ class GateWorkspace:
         j = np.searchsorted(xs, stops[0], side="right")
         rows = self.rows[layer][i:j] if cuts is None else self.score_rows[i:j]
         if cuts is not None:
-            rows = rows[np.searchsorted(cuts, self.score[rows], side="right") == layer]
+            rows = rows[self.layer_numbers(rows, cuts) == layer]
         points = self.points[rows]
         inside = rows[(points[:, 1] >= starts[1]) & (points[:, 1] <= stops[1])]
         polygon = Polygon(np.vstack([vertices, vertices[0]]), closed=True)
@@ -340,6 +405,8 @@ class GateWorkspace:
             if (type(layer) is not int or layer not in self.rows or type(slot) is not int
                     or slot not in self.ctx.panel or self.ctx.classes[slot] == "unprinted"):
                 raise ValueError("Gate refers to an unknown layer or a non-target slot")
+            if self.review and self.review["slot_layers"][str(slot)] != layer:
+                raise ValueError("Probe and layer do not match the codebook")
             vertices = polygon_vertices(gate.get("vertices"), self.lower, self.upper)
             selected = self.select(layer, vertices, cuts)
             if mode == "trim":
@@ -352,10 +419,15 @@ class GateWorkspace:
             evidence[selected] = slot
         return evidence, counts, conflicts
 
-    def mapping(self, document, result):
+    def mapping(self, document, result, *, origin="manual_gate"):
         evidence, counts, conflicts = result
         if conflicts:
             raise ValueError(f"Gates overlap for different targets: {conflicts}")
+        if self.review:
+            from .review.assignments import complete_mapping
+            calls = complete_mapping(self, document, evidence, origin)
+            self.ensure_current()
+            return calls
         if not evidence.any():
             raise ValueError("No spots matched the drawn gates")
         rows = np.flatnonzero(evidence)
@@ -423,7 +495,8 @@ def apply_masks(ctx, bundle: Path, masks: list, output: Path) -> None:
     expected = manifest(ctx, workspace.source, workspace.meta)
     if isinstance(saved, dict):
         # Recolouring does not affect the image hashes or the mask coordinate system.
-        saved.pop("density", None)
+        for key in ("density", "review", "suggestions", "diagnostics", "adjusted_density"):
+            saved.pop(key, None)
     if saved != json.loads(json.dumps(expected)):
         raise ValueError("Mask bundle does not match the run")
     layers = expected["layers"]
@@ -438,6 +511,8 @@ def apply_masks(ctx, bundle: Path, masks: list, output: Path) -> None:
         if slot not in ctx.panel or ctx.classes[slot] == "unprinted":
             raise ValueError("Mask refers to an unknown or unprinted probe")
         layer = by_name[name]
+        if workspace.review and workspace.review["slot_layers"][str(slot)] != layer:
+            raise ValueError("Mask probe and layer do not match the codebook")
         encoded = Path(path).read_bytes()
         with Image.open(BytesIO(encoded)) as image:
             if (image.format != "PNG" or image.size != size or image.mode not in {"1", "L"}
@@ -508,6 +583,12 @@ def main(argv=None):
     masks.add_argument("--mask", nargs=3, action="append", required=True,
                        metavar=("LAYER_IMAGE", "PROBE", "MASK_PNG"))
     masks.add_argument("--output", type=Path, required=True)
+    finalize = commands.add_parser("finalize", help="Export a checked mapping and its QC")
+    finalize.add_argument("--gates", type=Path, required=True)
+    finalize.add_argument("--directory", type=Path, required=True)
+    template = commands.add_parser("template", help="Promote a checked gate document")
+    template.add_argument("--gates", type=Path, required=True)
+    template.add_argument("--output", type=Path, required=True)
     server = commands.add_parser("serve")
     server.add_argument("--port", type=int, default=8764)
     server.add_argument("--origin", help="Exact HTTPS origin of an authenticated reverse proxy")
@@ -517,6 +598,12 @@ def main(argv=None):
         export_bundle(ctx, args.directory)
     elif args.command == "apply-masks":
         apply_masks(ctx, args.bundle, args.mask, args.output)
+    elif args.command == "finalize":
+        from .review.delivery import finalize as finalize_review
+        finalize_review(ctx, args.gates, args.directory)
+    elif args.command == "template":
+        from .review.templates import save_template
+        save_template(ctx, args.gates, args.output)
     elif args.command == "apply":
         apply_gates(ctx, args.gates, args.output)
     else:

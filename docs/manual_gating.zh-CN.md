@@ -2,6 +2,8 @@
 
 # 颜色空间手圈
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 自动流程完成后再复核。先查看[质控图](qc.zh-CN.md)，确认层号、颜色轴和 panel。保留每层的两张原图、`layer_figures.yaml`、位置表和归档中的 `intensity_labeled.csv`。保存的门会校验原始数据、配置和图像。
 
 ## 在线复核
@@ -19,7 +21,7 @@ python -m prism.gating --config run.yaml serve --port 8765
 
 | 模式 | 导出内容 |
 | --- | --- |
-| Gated spots only | 只导出手圈选中的点 |
+| Gated spots only | 旧方案只输出选中点。新方案保留所有点，未选中点为 Other |
 | Trim existing calls | 对当前层涉及的目标，只保留门内原本就属于该目标的点 |
 | Relabel selected spots | 用手圈标签替换选中的点，保留其余自动调用 |
 

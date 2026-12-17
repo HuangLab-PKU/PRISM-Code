@@ -65,6 +65,12 @@ def input_figures(raw: pd.DataFrame, directory: Path) -> None:
 
 
 def fit_figures(spots: pd.DataFrame, layers: int, directory: Path) -> None:
+    channel_figures(spots, layers, directory)
+    grid = spots.loc[spots.G_layer >= 0]
+    classification_figures(grid, layers, directory)
+
+
+def channel_figures(spots, layers, directory):
     """Keep the continuous score visible alongside the inferred layers."""
     grid = spots.loc[spots.G_layer >= 0]
     total = grid[list(PRISM_CHANNELS[:3])].sum(axis=1)
@@ -73,18 +79,23 @@ def fit_figures(spots: pd.DataFrame, layers: int, directory: Path) -> None:
         ax.hist(grid[ch] / total, bins=100, range=(0, 1), color="#336987")
         ax.set_xlabel(f"{ch} / A")
     axes[0].set_ylabel("Grid spots")
-    fig.suptitle("Colour fractions used for fitting")
+    fig.suptitle("Colour fractions on the displayed layers")
     _save(fig, directory, "hist_chn")
 
     score = np.log1p(grid.layer_value)
-    bins = np.histogram_bin_edges(score, bins=120)
+    bins = np.histogram_bin_edges(np.log1p(spots.layer_value.dropna()), bins=120)
     fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
     for k in range(layers):
         ax.hist(score[grid.G_layer == k], bins=bins, alpha=.65, label=f"G = {k}")
+    gap = spots.loc[spots.G_layer < 0, "layer_value"].dropna()
+    if len(gap):
+        ax.hist(np.log1p(gap), bins=bins, alpha=.6, label="Gap")
     ax.set(xlabel="ln(1 + G/A)", ylabel="Grid spots", title="Layer score by assigned grade")
     ax.legend()
     _save(fig, directory, "hist_chn_layer")
 
+
+def classification_figures(grid, layers, directory):
     for cutoff, suffix in ((0, ""), (.8, "_confident")):
         fig, axes = plt.subplots(1, layers, figsize=(5 * layers, 4.5), layout="constrained")
         for k, ax in enumerate(axes):

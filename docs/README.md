@@ -2,6 +2,8 @@
 
 # PRISM documentation
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 ## Start here
 
 [Stitched images to manual calls](walkthrough.md) walks through detection, QC, browser review, offline replay and segmentation.

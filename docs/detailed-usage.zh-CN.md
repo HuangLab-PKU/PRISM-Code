@@ -2,6 +2,8 @@
 
 # 分阶段使用
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 从[完整示例](walkthrough.zh-CN.md)或[运行配置](run-pipeline.zh-CN.md)开始。PRISM 的输入是拼接图像或原始强度表。上游处理和细胞分割独立运行。
 
 ## 读出和分类
@@ -15,7 +17,7 @@ python -m prism.pipeline --config run.yaml --stage calling --audit
 
 单独检测时可用 `python scripts/readout.py EXAMPLE --config-dir configs`。先修改 `readout.yaml` 的输出目录、文件名、检测方法和设备。单独脚本不会产生主流程的全部阶段记录。复用原始点表时使用 `readout_import`。详见[参数说明](configuration.zh-CN.md)。
 
-PRISM 的 `mapping_gmm.csv` 和 VIS 的 `mapping_postcode.csv` 包含点 ID、位置、目标和可用的后验值。复核时查看[质控图](qc.zh-CN.md)并单独保存[人工映射](manual_gating.zh-CN.md)。
+PRISM30 辅助模式输出 `mapping_suggested.csv`，自动模式输出 `mapping_automatic.csv`。原 GMM 和 VIS 分别保留 `mapping_gmm.csv` 和 `mapping_postcode.csv`。按[复核流程](review.zh-CN.md)导出定稿，使用 `probe > 0` 的点做下游分析。
 
 ## 分割和表达矩阵
 

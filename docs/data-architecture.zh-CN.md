@@ -20,6 +20,6 @@ OME 读取需安装 `mosaic`。即使使用多通道 OME，`readout.yaml` 也用
 
 ## 表格与关联
 
-`position.csv` 包含唯一整数 `index` 和坐标 `Y,X`。`intensity.csv` 包含同序的 `index` 和每个通道的原始强度。两表不能只取交集。输出的 `mapping_gmm.csv` 可少于输入点数，应按 ID 关联。DAPI 分割需要核图像。基因表达矩阵还需要将 RNA 点关联到细胞或细胞核。
+`position.csv` 包含唯一整数 `index` 和坐标 `Y,X`。`intensity.csv` 含同序的 `index` 和原始强度。按 ID 关联，不能只取交集。新方案的映射保留全部输入点，`probe=0` 表示 Other。详见[复核流程](review.zh-CN.md)。
 
 保留原始数据、配置和输出记录，预留拼接及中间表空间。目录分工见[输出目录](output_layout.zh-CN.md)。

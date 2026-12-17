@@ -2,6 +2,8 @@
 
 # Run PRISM
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 ## Publication numbering
 
 The [default PRISM30 codebook](../configs/codebooks/prism30.csv) follows the [published reorder function](https://github.com/HuangLab-PKU/PRISM-Code/blob/publication-NBT-tag/scripts/gene_calling_1_preprocess.py#L206-L232). Each layer starts at the red vertex, follows the perimeter and ends with the three interior words.
@@ -27,7 +29,8 @@ A run config declares the numerical profile, run ID, panel and acquisition profi
 
 | Profile | Geometry and decoder | Required calibration |
 | --- | --- | --- |
-| `prism30_codebook_v1` | 30 slots, two layers, explicit codebook GMM | `prism30_raw_identity_v1` |
+| `prism30_review_v1` | Default, prepare layers before drawing or suggesting gates | `prism30_raw_identity_v1` |
+| `prism30_codebook_v1` | Legacy joint codebook GMM | `prism30_raw_identity_v1` |
 | `prism31_legacy_v1` | 30 colour words plus the layer-only slot | `prism31_legacy_optics_v1` |
 | `prism46_v1` | 45 colour words plus the layer-only slot, exp20 recipe | `prism46_exp20_optics_v1` |
 | `prism64_codebook_v1` | 63 colour words plus the layer-only slot, explicit calibrated codebook GMM | `prism64_run_calibrated_v1` |
@@ -41,7 +44,8 @@ Omitting `profile` selects PRISM30. Keep it explicit for reproducibility. Copy t
 
 ```yaml
 schema: prism_run_v2
-profile: prism30_codebook_v1
+profile: prism30_review_v1
+mode: assisted
 run_id: EXAMPLE
 base_dir: ./replay
 panel: panel.csv
@@ -76,7 +80,7 @@ Paths in `run.yaml` resolve relative to that file. For the PRISM profiles, `--st
 
 For an older run with `r01_ex*` headers, even if `prism_run_v1` loads, the stitched driver requires canonical channel names. To reuse the original detections choose a fresh `base_dir` and use the raw import example above. Keep the original panel, threshold and acquisition order. Compare the same spot population by `index` and inspect control counts and layer plots. Subsampling can change the fitted model. A successful subset run does not establish full-run agreement.
 
-For PRISM profiles, `publish_density: true` requests additional density products from spatial-cells and requires a stitched mosaic. Segmentation and expression matrices are separate downstream steps.
+For posterior-based PRISM profiles, `publish_density: true` requests additional density products from spatial-cells and requires a stitched mosaic. Segmentation and expression matrices are separate downstream steps.
 
 See [output layout](output_layout.md), [automatic QC](qc.md) and [manual gating](manual_gating.md).
 
@@ -94,7 +98,7 @@ readout_import:
 
 1. Check whether the original integer index survives in both tables. Verify X and Y for every matched ID. Several detections may share one coordinate. If stable IDs are unavailable, report ambiguous matches separately. Do not silently keep the first coordinate.
 2. Verify each slot against its four grade values, including the layer. Two valid 30-row codebooks can enumerate the same colours in different orders. For example, a row-wise design and one that follows the perimeter agree at the first few slots but can disagree later. Use the actual design in a separate file. Do not infer slot identity from a filename or row count.
-3. Check background subtraction, channel unmixing, gain, the colour denominator, intensity filters and the layer rule. The default PRISM30 profile uses the input channels directly. The historical plot may use a corrected blue channel and scaled G. A two-threshold rule that excludes a band cannot be reproduced with a single layer cut. Never declare transformed values as raw.
+3. Check background subtraction, channel unmixing, gain, the colour denominator, intensity filters and the layer rule. PRISM30 uses identity correction unless calibrated explicitly. The historical plot may use a corrected blue channel and scaled G. A two-threshold rule that excludes a band cannot be reproduced with a single layer cut. Never declare transformed values as raw.
 4. Compare the same spot population before comparing labels. Report the number absent from the reference, the fraction of hand-selected spots assigned the same target, and the fraction of `Other` assigned any target. A high posterior alone does not reproduce manual rejection. Inspect the [density display](manual_gating.md) before redrawing gates.
 
 A gate document is bound to a particular run. Use the original coordinate transformation and layer membership for an exact historical replay. If you only have the old label table, treat it as a reference and draw new gates on the current run. Do not edit the source hashes.

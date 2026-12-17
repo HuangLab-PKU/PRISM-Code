@@ -2,6 +2,8 @@
 
 # Processed run output layout
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 New runs keep scientific products and resumable execution evidence separate:
 
 - `stitched/`: final image products.
@@ -19,4 +21,4 @@ custom outputs remain caller-owned.
 
 PRISM30 writes stage records and counts to `logs/prism30/` and labelled spots to `archive/prism30_intermediates/`. Keep that table for manual review.
 
-PR31 and PR46 use `logs/prism31/` and `logs/prism46/` for stage records and gene counts, with fitting tables under `archive/prism31_intermediates/` and `archive/prism46_intermediates/`. VIS count summaries and locks use `logs/vis/`. PR46 emits `mapping_gmm.csv`; legacy `spots_called.csv` is a read compatibility path only.
+PR31 and PR46 use `logs/prism31/` and `logs/prism46/` for receipts, with their own intermediate tables in `archive/`. Both write `mapping_gmm.csv`. VIS writes `mapping_postcode.csv`. Historical `spots_called.csv` is for compatibility reads only.

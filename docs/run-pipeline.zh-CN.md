@@ -2,6 +2,8 @@
 
 # 运行 PRISM
 
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
 ## 发表版编号
 
 [默认 PRISM30 码本](../configs/codebooks/prism30.csv)按[论文版本中的重排函数](https://github.com/HuangLab-PKU/PRISM-Code/blob/publication-NBT-tag/scripts/gene_calling_1_preprocess.py#L206-L232)编号。每层从红色顶点出发，先沿三角形外圈排列，最后是内部三个颜色码。
@@ -21,7 +23,8 @@
 
 | profile | 设计与用途 | calibration_id |
 | --- | --- | --- |
-| `prism30_codebook_v1` | 默认，两层各 15 个颜色码，使用显式码本 | `prism30_raw_identity_v1` |
+| `prism30_review_v1` | 默认，先分层再手圈或建议门 | `prism30_raw_identity_v1` |
+| `prism30_codebook_v1` | 兼容旧版联合拟合 | `prism30_raw_identity_v1` |
 | `prism31_legacy_v1` | 30 个颜色码和独立纯层槽位 | `prism31_legacy_optics_v1` |
 | `prism46_v1` | 45 个颜色码和独立纯层槽位 | `prism46_exp20_optics_v1` |
 | `prism64_codebook_v1` | 3 × 21 个颜色码和独立纯层槽位，要求实测校准 | `prism64_run_calibrated_v1` |
@@ -35,7 +38,8 @@ PRISM64 有合成测试，仍需按真实采集条件验证。VIS 从已保存�
 
 ```yaml
 schema: prism_run_v2
-profile: prism30_codebook_v1
+profile: prism30_review_v1
+mode: assisted
 run_id: EXAMPLE
 base_dir: ./replay
 panel: panel.csv
@@ -68,7 +72,7 @@ readout_import:
 
 `--stage readout` 只做检测或导入。该阶段通过后可用 `--stage calling` 接续。`--resume` 要求代码、配置、输入和产物与记录一致。`--audit` 会增加全表回读与来源比对。历史结果建议用原版本恢复，或把原始点表导入新目录。不要重用旧检查点或将已转换的强度当作原始输入。
 
-可选的 `publish_density: true` 需要 spatial-cells 和拼接图像。另见[目录](output_layout.zh-CN.md)、[质控](qc.zh-CN.md)和[手圈](manual_gating.zh-CN.md)。
+仅有后验概率的旧方案可用 `publish_density: true`， 需要 spatial-cells 和拼接图像。另见[目录](output_layout.zh-CN.md)、[质控](qc.zh-CN.md)和[手圈](manual_gating.zh-CN.md)。
 
 ## 对照历史手圈结果
 
@@ -84,7 +88,7 @@ readout_import:
 
 1. 优先用原始整数 ID 关联，再逐点核对 X、Y。同一位置可能有多个检测点。缺少稳定 ID 时应单列无法唯一匹配的点，不能直接按坐标保留第一条。
 2. 逐个核对槽位与四通道等级，尤其要检查层号。按行排列和沿三角形外圈排列的两份码本可能都有 30 行，开头几个槽位也可能相同，后面却完全不同。保留独立的原设计码本。
-3. 核对背景扣除、通道串色、增益、颜色分母、筛选和分层规则。默认 PRISM30 直接使用输入通道。历史图可能做过蓝通道校正和 G 增益调整。若旧规则用两个阈值排除中间带，一个切点无法复现它。不得把变换后的数据声明成原始强度。
+3. 核对背景扣除、通道串色、增益、颜色分母、筛选和分层规则。默认不校正，请按原实验设置参数。历史图可能做过蓝通道校正和 G 增益调整。若旧规则用两个阈值排除中间带，一个切点无法复现它。不得把变换后的数据声明成原始强度。
 4. 在同一批点上比较，单列未进入参考表的点、手圈点中找回相同目标的比例，以及 `Other` 中被分配给任意目标的比例。模型高后验不能代替人工拒识。先检查[密度图](manual_gating.zh-CN.md)，再判断是否需要重圈。
 
 门文件绑定原始运行。严格回放需要当年的坐标变换和分层。若只保留了旧标签表，就把它作为对照，在当前点云上另画新门。不要修改来源哈希。

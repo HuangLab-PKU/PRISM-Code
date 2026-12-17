@@ -19,18 +19,19 @@ def test_default_demo(tmp_path: Path) -> None:
     subprocess.run([sys.executable, "-m", "examples.prism30_demo", str(demo)], check=True)
     config = demo / "run.yaml"
     recipe = yaml.safe_load(config.read_text())
-    assert recipe.pop("profile") == "prism30_codebook_v1"
+    assert recipe.pop("profile") == "prism30_review_v1"
     config.write_text(yaml.safe_dump(recipe))
     ctx = load_context(config)
     assert ctx.profile.slots == 30
     args = ["--config", str(config), "--run-id", "DEMO"]
     assert main(args) == 0
     result = json.loads((ctx.read_dir / "validation.json").read_text())
-    assert result["profile"] == "prism30_codebook_v1"
+    assert result["profile"] == "prism30_review_v1"
+    assert result["status"] == "AWAITING_REVIEW"
     assert result["called_spots"] == result["detected_spots"] == 6000
     expected = {
         "hist_raw", "hist_intensity", "hist_chn", "hist_chn_layer",
-        "ColorSpace_3view", "ColorSpace_GMM", "ColorSpace_GMM_confident",
+        "ColorSpace_3view", "ColorSpace_gates", "ColorSpace_rejected",
         "gene_distribution", "spatial_genes",
         "1-layer1", "1-layer2", "2-layer1", "2-layer2",
     }

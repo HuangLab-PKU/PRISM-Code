@@ -41,6 +41,11 @@
     #density-range input[type=number] { flex: 0 0 6rem; padding: .2rem; text-align: right; font-variant-numeric: tabular-nums; }
     #density-info { color: var(--muted); font-size: .85rem; }
     #density-canvas { pointer-events: none; }
+    #review-tools { margin: .1rem 0 .8rem; }
+    #review-tools p { color: var(--muted); margin: .3rem 0; }
+    #review-tools label { display: flex; align-items: center; }
+    #gates .flag { display: block; color: #ffc379; font-size: .8rem; }
+    #gates .flagged { border-left: 2px solid #ffc379; }
     #layer-adjust { border-block: 1px solid var(--rule); padding: .55rem 0; margin-bottom: .65rem; }
     #layer-adjust summary { cursor: pointer; font-weight: 650; }
     #layer-histogram { width: 100%; height: 85px; display: block; touch-action: none;
@@ -141,6 +146,15 @@
         <div id="layer-fields"></div>
         <button id="reset-layers">Restore run split</button>
       </details>
+      <section id="review-tools" hidden>
+        <strong id="review-title"></strong>
+        <p id="review-hint"></p>
+        <div class="buttons">
+          <button id="restore-proposals">Restore suggestions</button>
+          <button id="start-blank">Start blank</button>
+        </div>
+        <label id="flag-filter"><input id="flag-only" type="checkbox">Flagged targets only</label>
+      </section>
       <h2>Draw a gate</h2>
       <p id="active-target"></p>
       <select id="target" hidden aria-label="Target"></select>

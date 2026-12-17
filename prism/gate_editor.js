@@ -10,6 +10,10 @@ async function openEditor() {
   const canvas = el("overlay");
   const ink = canvas.getContext("2d");
   let gates = [];
+  const review = bundle.review;
+  const problems = bundle.diagnostics?.flags ?? {};
+  const flagged = probe => problems[probe] && !["ok", "transferred"].includes(problems[probe]);
+  const onLayer = probe => !review || review.slot_layers[probe] === layer();
   let vertices = [];
   let editing = -1;
   let gesture;
@@ -232,7 +236,7 @@ async function openEditor() {
 
   function updateButtons() {
     const draft = editing >= 0 || vertices.length > 0;
-    el("finish").disabled = vertices.length < 3;
+    el("finish").disabled = vertices.length < 3 || !target();
     el("undo").disabled = !vertices.length;
     el("clear").disabled = !draft;
     el("export").disabled = (!gates.length && !layerCuts) || draft;
@@ -310,10 +314,12 @@ async function openEditor() {
   function refreshList(counts = countsShown) {
     countsShown = counts;
     const list = el("gates");
-    el("active-target").textContent = "Active target · PR" + target() + " " + bundle.panel[target()];
+    el("active-target").textContent = target() ?
+      "Active target · PR" + target() + " " + bundle.panel[target()] : "No printed targets on this layer";
     const query = el("target-search").value.trim().toLowerCase();
+    const flagsOnly = el("flag-only").checked;
     const current = layer();
-    const key = JSON.stringify([current, target(), query, editing, gates.length,
+    const key = JSON.stringify([current, target(), query, flagsOnly, editing, gates.length,
       gates.map(gate => [gate.layer, gate.probe]), counts.map(item => item.count)]);
     if (key === listKey) return;
     listKey = key;
@@ -328,6 +334,13 @@ async function openEditor() {
       name.className = "gene";
       name.textContent = "PR" + probe + "  " + gene;
       name.title = name.textContent;
+      if (flagged(probe)) {
+        row.classList.add("flagged");
+        const reason = document.createElement("span");
+        reason.className = "flag";
+        reason.textContent = problems[probe];
+        name.append(reason);
+      }
       const count = document.createElement("span");
       count.className = "count";
       count.textContent = index >= 0 ? (counts[index]?.count?.toLocaleString() ?? "Gated") : "—";
@@ -359,14 +372,15 @@ async function openEditor() {
     gates.forEach((gate, index) => {
       if (gate.layer === current) {
         gated.add(gate.probe);
-        if (match(gate.probe, bundle.panel[gate.probe])) {
+        if ((!flagsOnly || flagged(gate.probe)) && match(gate.probe, bundle.panel[gate.probe])) {
           list.append(rowFor(gate.probe, bundle.panel[gate.probe], index));
         }
       }
     });
     Object.entries(bundle.panel).forEach(([id, gene]) => {
       const probe = Number(id);
-      if (!gated.has(probe) && match(id, gene)) list.append(rowFor(probe, gene));
+      if (onLayer(probe) && (!flagsOnly || flagged(probe)) &&
+          match(id, gene) && !gated.has(probe)) list.append(rowFor(probe, gene));
     });
     list.scrollTop = top;
   }
@@ -379,8 +393,11 @@ async function openEditor() {
   }
 
   function updateImage() {
+    if (!onLayer(target())) {
+      el("target").value = Object.keys(bundle.panel).find(onLayer) ?? "";
+    }
     el("background").src = bundle.layers[layer()][Number(el("view").value)];
-    displayDensity(layerCuts ? null : bundle.density?.layers[layer()]);
+    displayDensity(layerCuts ? bundle.adjusted_density?.[layer()] : bundle.density?.layers[layer()]);
     refresh();
   }
 
@@ -397,12 +414,12 @@ async function openEditor() {
     const displayedCuts = () => layerCuts ?? info.cuts;
     const inputs = info.cuts.map((_, index) => {
       const label = document.createElement("label");
-      label.textContent = "Cut " + (index + 1);
+      label.textContent = info.band ? ["Low G ≤", "High G ≥"][index] : "Cut " + (index + 1);
       const input = document.createElement("input");
       input.type = "number";
       input.step = "any";
       input.min = min;
-      input.max = max;
+      if (!info.band) input.max = max;
       input.addEventListener("change", () => change(index, Number(input.value)));
       label.append(input);
       el("layer-fields").append(label);
@@ -419,6 +436,12 @@ async function openEditor() {
         brush.fillRect(i * width / info.histogram.length, height - bar,
           Math.max(1, width / info.histogram.length - .4), bar);
       });
+      if (info.band) {
+        const [left, right] = displayedCuts();
+        brush.fillStyle = "rgba(255, 161, 69, .30)";
+        brush.fillRect((left - min) * width / (max - min), 0,
+                       (right - left) * width / (max - min), height);
+      }
       brush.strokeStyle = "#a8e64c";
       brush.lineWidth = 2;
       displayedCuts().forEach((cut, i) => {
@@ -433,11 +456,12 @@ async function openEditor() {
     function change(index, value) {
       const next = [...displayedCuts()];
       if (!Number.isFinite(value)) { repaint(); return; }
-      const low = (next[index - 1] ?? min) + separation;
-      const high = (next[index + 1] ?? max) - separation;
+      const low = info.band && !index ? 0 : (next[index - 1] ?? min) + separation;
+      const high = info.band && index === 1 ? Infinity : (next[index + 1] ?? max) - separation;
       if (low >= high) { repaint(); return; }
       next[index] = clamp(value, low, high);
       layerCuts = next;
+      if (review) status("Layer membership changed. Recheck all gates on both layers.");
       dirty = true;
       el("view").value = "1";
       el("view").disabled = true;
@@ -582,6 +606,7 @@ async function openEditor() {
           Object.keys(bundle.source).some(key => JSON.stringify(source[key]) !== JSON.stringify(bundle.source[key])) ||
           !Array.isArray(data.gates) || data.gates.some(gate =>
             !bundle.layers[gate.layer] || !bundle.panel[gate.probe] ||
+            (review && review.slot_layers[gate.probe] !== gate.layer) ||
             !Array.isArray(gate.vertices) || gate.vertices.some(point =>
               !Array.isArray(point) || point.length !== 2 || point.some(value => !Number.isFinite(value))))) {
         throw new Error("The gate document does not match this run.");
@@ -590,10 +615,13 @@ async function openEditor() {
           (!bundle.baseline_mapping_sha256 || bundle.baseline_mapping_sha256 !== data.baseline_mapping_sha256)) {
         throw new Error("The gate document needs its original automatic mapping.");
       }
-      if (data.layer_cuts != null && (!bundle.layer_score || !Array.isArray(data.layer_cuts)
+      const matchesStatic = bundle.adjusted_density &&
+        JSON.stringify(data.layer_cuts) === JSON.stringify(bundle.suggestions?.layer_cuts);
+      if (data.layer_cuts != null && !matchesStatic && (!bundle.layer_score || !Array.isArray(data.layer_cuts)
           || data.layer_cuts.length !== bundle.layer_score.cuts.length
           || data.layer_cuts.some((cut, index, cuts) => !Number.isFinite(cut)
-            || cut <= bundle.layer_score.range[0] || cut >= bundle.layer_score.range[1]
+            || (bundle.layer_score.band ? cut < 0 :
+                cut <= bundle.layer_score.range[0] || cut >= bundle.layer_score.range[1])
             || index > 0 && cut <= cuts[index - 1]))) {
         throw new Error("The gate document's layer cuts are invalid for this run.");
       }
@@ -636,8 +664,38 @@ async function openEditor() {
       updateButtons();
     }
   });
+  function loadProposals(blank) {
+    if ((dirty || vertices.length) && !confirm("Discard unsaved edits?")) return;
+    const proposal = blank ? null : bundle.suggestions;
+    gates = structuredClone(proposal?.gates ?? []);
+    layerCuts = proposal?.layer_cuts ?? null;
+    el("view").disabled = Boolean(layerCuts);
+    if (layerCuts) el("view").value = "1";
+    vertices = [];
+    countsShown = [];
+    editing = -1;
+    dirty = false;
+    el("flag-only").checked = false;
+    refreshLayers?.();
+    updateImage();
+    status(blank ? "Draw gates on the unclassified layers." :
+           "Review the proposed gates before applying them.");
+  }
   moveViewport();
-  updateImage();
+  if (review) {
+    el("review-tools").hidden = false;
+    el("review-title").textContent = "PRISM30 · " + review.mode;
+    el("review-hint").textContent = "The amber band is excluded. Unselected spots are exported as Other. " +
+      (bundle.diagnostics ? "Flags describe the original draft." : "");
+    el("flag-filter").hidden = !bundle.suggestions;
+    el("restore-proposals").hidden = !bundle.suggestions;
+    el("restore-proposals").onclick = () => loadProposals(false);
+    el("start-blank").onclick = () => loadProposals(true);
+    el("flag-only").onchange = () => refreshList();
+    loadProposals(!bundle.suggestions);
+  } else {
+    updateImage();
+  }
 }
 
 openEditor().catch(error => {

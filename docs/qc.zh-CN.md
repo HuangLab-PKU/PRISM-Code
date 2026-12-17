@@ -2,7 +2,9 @@
 
 # 默认质控图
 
-PRISM30 完整运行自动生成 15 张图。先看点云和人工边界，再看模型分数。`validation.json` 记录的通过状态只说明文件和技术检查通过。
+PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+
+PRISM30 辅助或自动模式完整运行自动生成 15 张图。先看点云和人工边界，再看模型分数。`validation.json` 记录的通过状态只说明文件和技术检查通过。
 
 ## 查看顺序
 
@@ -12,9 +14,9 @@ PRISM30 完整运行自动生成 15 张图。先看点云和人工边界，再�
 | --- | --- |
 | `ColorSpace_3view.png` | 原始颜色三角形和连续层信号。A 是前三个颜色通道之和。所有 A > 0 的点都进入投影，不按分类过滤。各视图采用独立的对数计数色阶 |
 | `hist_raw.png`、`hist_intensity.png` | 原始四通道和颜色强度和，包含无法投影的零分母计数 |
-| `hist_chn.png`、`hist_chn_layer.png` | 用于拟合的颜色比例，按模型分层显示的连续层信号 |
+| `hist_chn.png`、`hist_chn_layer.png` | 用于拟合的颜色比例，按阈值分层显示的连续层信号 |
 | `1-layer1.png`、`2-layer1.png`、`1-layer2.png`、`2-layer2.png` | 两层各有散点图和密度图，均为 800 × 700。在线编辑、离线导出和原图校验都要使用，不能删除 |
-| `ColorSpace_GMM.png`、`ColorSpace_GMM_confident.png` | 比较所有颜色码调用与后验 ≥ 0.80 的子集。此显示阈值不会过滤输出表 |
+| `ColorSpace_gates.png`、`ColorSpace_rejected.png` | 在全部分层点云上检查门轮廓，再查门外是否整簇漏掉 |
 | `gene_distribution.png`、`spatial_genes.png` | 各槽位的调用数与空间分布。每个小图独立调整亮度，强弱比较应看计数 |
 
 检查是否把一个密集峰切成多个标签、把两个峰合并、漏掉弱簇，或在未打印位置产生大量调用。`layer_figures.yaml` 记录坐标范围、像素换算和图层。详细操作见[手圈复核](manual_gating.zh-CN.md)。

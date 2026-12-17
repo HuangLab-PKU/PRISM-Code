@@ -2,6 +2,8 @@
 
 # PRISM Code
 
+PRISM30 defaults to [assisted review](docs/review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 PRISM identifies RNA molecules from colour and intensity measurements in a single imaging round. This repository starts with stitched images or raw per-spot intensities and produces spot assignments, diagnostic plots and quality reports. DAPI segmentation is a separate step.
 
 [Paper in Nature Biotechnology](https://doi.org/10.1038/s41587-025-02883-7) · [Preprint](https://doi.org/10.1101/2024.06.29.601330) · [Documentation](docs/README.md) · [Changelog](docs/changelog.md)
@@ -20,7 +22,7 @@ python -m examples.prism30_demo prism_demo
 python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 ```
 
-Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validation.json` and 13 diagnostic plots including four gate images in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
+Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_suggested.csv`, `validation.json` and 13 diagnostic plots including four gate images in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
 
 [Follow the image-to-manual walkthrough](docs/walkthrough.md) to test detection, gating, mask replay and segmentation.
 

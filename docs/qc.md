@@ -2,17 +2,19 @@
 
 # Automatic pipeline QC
 
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
 ## PRISM30 review order
 
-A full run produces 13 images under `readout/figures/` plus two summary PNGs in `readout/`. The figure list is recorded in `validation.json`.
+A full assisted or automatic run produces 13 images under `readout/figures/` plus two summary PNGs in `readout/`. The figure list is recorded in `validation.json`.
 
 | File in figures/ | What to inspect |
 | --- | --- |
 | `ColorSpace_3view.png` | Raw triangle and continuous layer signal before classification. All positive colour sums are projected, with independent log-count scales. |
 | `hist_raw.png`, `hist_intensity.png` | Raw channels and colour sum A, including the count of undefined projections. |
-| `hist_chn.png`, `hist_chn_layer.png` | Colour fractions and continuous layer score by inferred grade. |
+| `hist_chn.png`, `hist_chn_layer.png` | Colour fractions and continuous layer score by independent layer. |
 | `1-layer1.png`, `2-layer1.png`, `1-layer2.png`, `2-layer2.png` | Scatter and density at 800 × 700 per layer. Keep these and `layer_figures.yaml` for the hosted editor, offline bundle and gate hashes. |
-| `ColorSpace_GMM.png`, `ColorSpace_GMM_confident.png` | All grid calls versus posterior ≥0.80. The display cutoff leaves the mapping unchanged. |
+| `ColorSpace_gates.png`, `ColorSpace_rejected.png` | Proposed contours on all eligible points versus points outside the gates. |
 | `gene_distribution.png`, `spatial_genes.png` | Slot counts and spatial patterns. Each spatial panel has independent brightness. |
 
 Check for split peaks, merged clusters, missing weak populations and unprinted controls before [manual review](manual_gating.md). Technical acceptance does not replace inspection of the point clouds. Other profiles use their own diagnostics.
@@ -99,7 +101,7 @@ fields and missing confidence values. PR31 preprocessing tables are stored in
 archive/prism31_intermediates/. Stage receipts and the per-gene count summary live in logs/prism31/.
 
 When a stitched mosaic is available, install the shared spatial-cells package
-in the pipeline environment. PRISM runs require `publish_density: true` to request additional density outputs. These products
+in the pipeline environment. Posterior-based PRISM runs require `publish_density: true` to request additional density outputs. These products
 are density_Q20/, density_Q20_qc.json, density_Q20_qc.png and density_Q20_all.tif.
 The threshold is strictly P > 0.99 for target genes with reported confidence.
 

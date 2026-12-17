@@ -2,10 +2,14 @@
 
 # Manual colour-space gating
 
-Manual review is an optional tool for a prepared GMM colour space. The automatic
+PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+
+Review the prepared layers directly, or reopen a legacy GMM colour space. The automatic
 workflow never starts the editor or waits for review. The supported polygon and
 lasso workflow replaces the desktop PySimpleGUI extra. Old GUI scripts and the
 NBT release remain available for reproducing historical KDE and mask workflows.
+
+For `prism30_review_v1`, use **Start blank** for manual gates or edit the initial proposals. [Finalize a reviewed delivery](review.md#review-and-export) independently of the draft.
 
 ## Run on a server
 
@@ -44,10 +48,10 @@ Conflicts between targets are reported with layer, probe and affected spot count
 The server loads the point data once, uses a bounded cache of gate selections
 and returns an overlay raster instead of sending the point table to the browser.
 
-When an automatic mapping is available, select **Trim existing calls** to
+Only for a legacy run with an automatic mapping, select **Trim existing calls** to
 restrict the touched targets to their matching spots, or **Relabel selected
 spots** to replace assignments inside the polygons. Other automatic calls remain
-in the result. **Gated spots only** exports manual selections by themselves.
+in the result. **Gated spots only** returns just the selected rows on legacy profiles. PRISM30 review exports the entire input with explicit Other rows.
 Human-selected calls have a blank probability. Direct pure-layer calls may also lack a posterior. Applying a review downloads
 a ZIP with a separate mapping, the gate document and a provenance receipt. It
 writes no results to the source run.
@@ -82,7 +86,7 @@ Each `--mask` takes the original image filename, a **panel probe number** and th
 
 This command checks the exported run and image hashes. A bare PNG cannot prove which image it was drawn on. Only import masks whose origin you know. With a different raster, layer split or source run, redraw on a fresh export. Use the [paper version](https://github.com/HuangLab-PKU/PRISM-Code/tree/publication-NBT-tag) for original desktop sessions.
 
-The CSV contains only visible, selected spots. All spots sharing a selected pixel are included. Masks for one target are combined. Conflicting targets, empty selections, unknown probes and unprinted probes are rejected. The receipt records image names and mask hashes. Existing files are never replaced. Use browser polygons for trim, relabel or revised layer cuts.
+Masks assign only visible spots. PRISM30 review also reports Other rows. All spots sharing a selected pixel are included. Masks for one target are combined. Conflicting targets, empty selections, unknown probes and unprinted probes are rejected. The receipt records image names and mask hashes. Existing files are never replaced. Use browser polygons for trim, relabel or revised layer cuts.
 
 ## Adjust density without changing a gate
 

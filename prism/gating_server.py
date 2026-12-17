@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from .gating import (
-    GateWorkspace, MAX_GATE_BYTES, density_counts, density_data,
+    GateWorkspace, MAX_GATE_BYTES, add_review_data, density_counts, density_data,
     implementation_fingerprint, manifest,
 )
 
@@ -47,6 +47,7 @@ def create_server(ctx, port, public_origin=None):
     bundle = manifest(ctx, workspace.source, workspace.meta, server=True,
                       baseline=workspace.baseline_sha256, layer_score=workspace.score_info)
     bundle["density"] = density_data(workspace)
+    add_review_data(workspace, bundle)
     figures = ctx.read_dir / "figures"
     static = {
         "/": (Path(__file__).with_name("gate_editor.html").read_bytes(), "text/html; charset=utf-8"),

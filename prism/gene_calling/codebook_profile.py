@@ -11,18 +11,15 @@ from prism.gene_calling.methods.codebook_gmm_method import CodebookGMMMethod
 from prism.qc import codebook_figures, generate_gene_calling_qc
 
 
-def gmm(ctx):
+def load_codebook(ctx):
     codebook = pd.read_csv(ctx.resolve(ctx.config["codebook"]))
     expected = [f"PRISM_{slot:02d}" for slot in sorted(ctx.panel)]
     if codebook.gene.duplicated().any() or set(codebook.gene) != set(expected):
         raise ValueError(f"Codebook must explicitly identify all {ctx.profile.slots} slots")
     require_prism_channels(codebook.columns)
     codebook = codebook.set_index("gene").loc[expected].reset_index()
-    intensity = read_intensity_csv(ctx.read_dir / "intensity.csv")
-    require_prism_channels(intensity.columns)
     layer = ctx.profile.layer_axis
     axes = list(ctx.profile.color_axes)
-    roles = {channel: "layer" if channel == layer else "color" for channel in PRISM_CHANNELS}
     pure_slots = codebook[axes].sum(axis=1) == 0
     words = codebook[list(PRISM_CHANNELS)]
     upper_grade = 5 if ctx.profile.implementation == "prism64" else 4
@@ -32,6 +29,21 @@ def gmm(ctx):
             or not words.apply(lambda col: col.between(0, upper_grade)
                                & (col % 1 == 0)).all().all()):
         raise ValueError("Codebook must contain distinct, valid integer grade words")
+    if ctx.profile.implementation == "prism30" and pure_slots.any():
+        raise ValueError("PRISM30 has no pure-layer codeword")
+    return codebook
+
+
+def gmm(ctx):
+    codebook = load_codebook(ctx)
+    layer = ctx.profile.layer_axis
+    axes = list(ctx.profile.color_axes)
+    pure_slots = codebook[axes].sum(axis=1) == 0
+    words = codebook[list(PRISM_CHANNELS)]
+    color_words = words.loc[~pure_slots]
+    roles = {channel: "layer" if channel == layer else "color" for channel in PRISM_CHANNELS}
+    intensity = read_intensity_csv(ctx.read_dir / "intensity.csv")
+    require_prism_channels(intensity.columns)
     figures = ctx.read_dir / "figures"
     codebook_figures.input_figures(intensity, figures)
     pure = intensity.iloc[:0].copy()
@@ -53,8 +65,6 @@ def gmm(ctx):
             G_layer=-1, label=int(codebook.index[pure_slots][0]) + 1, confidence=np.nan,
         )
         intensity = intensity.loc[~special]
-    elif pure_slots.any():
-        raise ValueError("PRISM30 has no pure-layer codeword")
     # A zero colour denominator has no location in the PRISM triangle.
     signal = intensity.loc[intensity[axes].sum(axis=1) > 0].copy()
     code_slots = codebook.index[~pure_slots].to_numpy() + 1
