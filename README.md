@@ -2,13 +2,21 @@
 
 # PRISM Code
 
-[Choose a codebook and layer design](docs/codebooks.md) · PRISM30, 31, 45, 46, 63, 64
+PRISM maps individual RNA molecules in tissue. The [published method](https://doi.org/10.1038/s41587-025-02883-7) uses combinations of fluorescence colour and intensity to distinguish up to 64 RNA targets in a single imaging round on a conventional microscope.
 
-PRISM30 defaults to [assisted review](docs/review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+This software turns **stitched images or per-spot intensities and coordinates** into a spatial map of RNA identities. It detects spots when starting from images, decodes each spot against the experimental panel and keeps its position and ID. You can inspect the calls in a browser, save your gates and replay them. Cell segmentation is optional and happens separately.
 
-PRISM identifies RNA molecules from colour and intensity measurements in a single imaging round. This repository starts with stitched images or raw per-spot intensities and produces spot assignments, diagnostic plots and quality reports. DAPI segmentation is a separate step.
+[Quick start](docs/quick-start.md) · [Image-to-manual walkthrough](docs/walkthrough.md) · [Panel designs](docs/codebooks.md) · [Changelog](docs/changelog.md)
 
-[Paper in Nature Biotechnology](https://doi.org/10.1038/s41587-025-02883-7) · [Preprint](https://doi.org/10.1101/2024.06.29.601330) · [Documentation](docs/README.md) · [Changelog](docs/changelog.md)
+## How a spot gets its identity
+
+In the default PRISM30 design, the relative intensities of red, yellow and blue place each spot in a triangle. The green signal relative to their sum separates two layers. Each layer contains 15 expected clusters.
+
+![Two peaks in the green ratio separate two triangles with 15 clusters each. The blue corners are PR9 and PR24.](docs/assets/prism30.png)
+
+*6,000 synthetic spots from the [demo](examples/panel_demo.py). The blue corner is PR9 in the low-G layer and PR24 in the high-G layer. The [codebook](docs/run-pipeline.md#publication-numbering) defines these slots. Your panel specifies the gene assigned to each slot.*
+
+For real samples, inspect the separation between layers and the shape of each cloud before counting molecules. In [assisted mode](docs/review.md) the software proposes gates for review. You can start with blank gates in `manual` mode or run unattended in `automatic` mode. Unassigned spots retain their coordinates and are marked `Other` (`probe=0`).
 
 ## Try PRISM30
 
@@ -24,9 +32,13 @@ python -m examples.prism30_demo prism_demo
 python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 ```
 
-Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_suggested.csv`, `validation.json` and 13 diagnostic plots including four gate images in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
+Open `prism_demo/DEMO_processed/readout/`. Check for 6,000 spots in `validation.json`, then inspect `figures/ColorSpace_3view.png` and the layer density plots. At this point `mapping_suggested.csv` is a draft. Start the [gate editor](docs/manual_gating.md) with the following command.
 
-[Follow the image-to-manual walkthrough](docs/walkthrough.md) to test detection, gating, mask replay and segmentation.
+```bash
+python -m prism.gating --config prism_demo/run.yaml serve --port 8765
+```
+
+Open the editor on localhost port 8765. Inspect and export the gates, then [finalize the reviewed run](docs/review.md#review-and-export) to produce `mapping_manual.csv`. Count rows with `probe > 0` for target analyses.
 
 ## Choose a starting point
 
@@ -47,16 +59,7 @@ Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_suggested.csv`, `v
 
 ## Data Sources
 
-Stitched raw images are provided on zenodo.org, download based on your needs:
-
-1. [MouseEmbryo](https://zenodo.org/records/13219763)
-2. [HCC](https://zenodo.org/records/13208941)
-3. [MouseBrain3D](https://zenodo.org/records/12673246)
-4. [Cell typing and Analysis](https://zenodo.org/records/12755414)
-
-We also provide **HCC2D** unstitched raw images on [PKU NetDisk](https://disk.pku.edu.cn/link/AA83FADBB90EB14BAE8E9DE5889E94AFF9).
-
-**For more raw data, contact us: huanglab111@gmail.com.**
+[Mouse embryo](https://zenodo.org/records/13219763) · [Hepatocellular carcinoma](https://zenodo.org/records/13208941) · [3D mouse brain](https://zenodo.org/records/12673246) · [Cell typing and analysis](https://zenodo.org/records/12755414) · [Unstitched HCC2D images](https://disk.pku.edu.cn/link/AA83FADBB90EB14BAE8E9DE5889E94AFF9)
 
 ## Additional Resources
 
@@ -66,3 +69,7 @@ We also provide **HCC2D** unstitched raw images on [PKU NetDisk](https://disk.pk
 - For 3D spot detection: [AIRLOCALIZE](https://github.com/timotheelionnet/AIRLOCALIZE) (invoked through `spatial_img_core`)
 
 For questions or support, contact us at: **huanglab111@gmail.com**
+
+## PRISM · Nature Biotechnology
+
+Chang et al. [High-plex spatial RNA imaging in one round with conventional microscopes using color-intensity barcodes](https://doi.org/10.1038/s41587-025-02883-7) · [bioRxiv](https://doi.org/10.1101/2024.06.29.601330)

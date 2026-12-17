@@ -2,14 +2,10 @@
 
 # Changelog
 
-PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
-
-This document records all notable changes to the PRISM project.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [Unreleased]
+
+- Use the panel geometry for evaluator plots. Only the overview is sampled. Joint GMM plots group labels by slot range and exclude the pure-G slot from the triangles.
+- Escape slashes in density filenames even when no calls pass Q20. Require `threadpoolctl>=3.8.0` on Windows.
 
 - Ship [six publication-ordered grade tables](codebooks.md) with matching review profiles. Three-layer designs use two independent rejection bands. Pure-G words are handled separately.
 - Preserve exact layer scores at CSV boundaries. Keep existing PR31 and PR46 production recipes and check any explicit grade table against their fixed order.

@@ -81,6 +81,12 @@ Panels are `probe,gene,class` CSVs with exactly one row per slot. Valid classes 
 3. Match image filenames to `chn01` through `chn04` using the actual optics. Update channel-keyed settings such as `detection_snr` too. Declare every emitted channel in the acquisition profile. Preserve the original detector, model and threshold for a replay. A null probability threshold uses the detector default.
 4. Run the full command at the top of this page. The driver performs detection once. Do not run the standalone readout script first.
 
+For local Spotiflow weights, set `detection_model_path` in `readout.yaml` to a complete model directory. If `run.yaml` also declares `detector_model_dir`, the paths resolve relative to their respective configuration files and must point to the same directory. Restore any missing local weights before retrying.
+
+## Replay older PRISM31 and PRISM46 runs
+
+Check the original profile. `prism31_legacy_v1` uses two layers of 15 colour slots with defaults `sg=3` and `pure_g_ratio=1`. `prism46_v1` uses three layers of 15 and its own optical calibration. Keep the last pure-G slot (PR31 or PR46) in the panel, even when marked `unprinted`. Run `python -m prism.pipeline --config run.yaml` with the original calibration and thresholds. Use a new output directory when switching to a [review profile](review.md).
+
 ## Resume and compare
 
 Paths in `run.yaml` resolve relative to that file. For the PRISM profiles, `--stage readout` runs detection or import. Use `--stage calling` after accepting that stage. Use `--resume` with unchanged inputs, configuration and stage receipts. Add `--audit` for full table and provenance checks.

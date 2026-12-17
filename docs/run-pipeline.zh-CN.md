@@ -75,6 +75,12 @@ readout_import:
 3. 核对每个文件对应的 `chnNN` 及 `detection_snr`。在采集配置中声明所有输出通道。复现旧结果时保留检测器、模型和阈值。阈值留空会使用模型默认值。
 4. 运行页首命令即可完成检测和分类。不要预先在同一目录单独运行读出脚本。
 
+使用本地 Spotiflow 权重时，将 `readout.yaml` 的 `detection_model_path` 指向完整模型目录。如果 `run.yaml` 还声明了 `detector_model_dir`，两个路径分别相对于各自的配置文件解析，必须指向同一目录。显式指定的模型缺失时，先补齐权重再重跑。
+
+## 复跑旧版 PRISM31 和 PRISM46
+
+先核对原始配置。`prism31_legacy_v1` 使用两层各 15 个颜色槽，默认 `sg=3`、`pure_g_ratio=1`。`prism46_v1` 使用三层各 15 个颜色槽和独立的光学校准。两者的最后一槽分别为纯 G 的 PR31 和 PR46。即使该槽没有印制，也要保留并标为 `unprinted`。直接从原配置启动 `python -m prism.pipeline --config run.yaml`，保留原校准和阈值。改用[复核流程](review.zh-CN.md)时，请另建输出目录。
+
 ## 恢复与核对
 
 `--stage readout` 只做检测或导入。该阶段通过后可用 `--stage calling` 接续。`--resume` 要求代码、配置、输入和产物与记录一致。`--audit` 会增加全表回读与来源比对。历史结果建议用原版本恢复，或把原始点表导入新目录。不要重用旧检查点或将已转换的强度当作原始输入。

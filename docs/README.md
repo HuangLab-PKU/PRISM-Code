@@ -2,9 +2,7 @@
 
 # PRISM documentation
 
-[Choose a codebook and layer design](codebooks.md) · PRISM30, 31, 45, 46, 63, 64
-
-PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
+[How PRISM works](../README.md) · [Compare all six panels](codebooks.md) · [Choose manual, assisted or automatic review](review.md)
 
 ## Start here
 

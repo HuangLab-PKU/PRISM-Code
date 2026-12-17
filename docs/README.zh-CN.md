@@ -2,9 +2,7 @@
 
 # PRISM 使用文档
 
-[选择码本与分层方案](codebooks.zh-CN.md) · PRISM30、31、45、46、63、64
-
-PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
+[PRISM 原理](../README.zh-CN.md) · [对照六种面板](codebooks.zh-CN.md) · [选择手圈、辅助复核或自动模式](review.zh-CN.md)
 
 [完整实操示例](walkthrough.zh-CN.md)覆盖拼接图像读出、质控、在线手圈、离线回放和分割。
 
