@@ -13,6 +13,7 @@ def publish_density(readout, mapping, genes, run_id, *, stitched=None):
     stitched = Path(stitched) if stitched is not None else readout.parent / "stitched"
     if not stitched.is_dir() or not list_mosaics(stitched):
         return  # Imported tables can be classified without a spatial canvas.
+    from spatial_cells.genes import gene_filename
     from spatial_cells.maps.density import generate_density_maps, get_stitched_shape
     from spatial_cells.maps.density_stack import build_density_stack
     from spatial_cells.qc import generate_density_qc
@@ -48,7 +49,7 @@ def publish_density(readout, mapping, genes, run_id, *, stitched=None):
             cube = np.zeros((len(genes), h // 200 + 1, w // 200 + 1), dtype=np.uint16)
             names, filtered = genes, pd.DataFrame()
             for gene, plane in zip(genes, cube):
-                imwrite(maps / f"{gene}.tif", plane)
+                imwrite(maps / gene_filename(gene), plane)
         if int(cube.sum(dtype=np.uint64)) != rows:
             raise ValueError("Density counts do not match qualifying mapping rows")
         generate_density_qc(filtered, cube, names, stage, run_id, .99, 200, "Q20")

@@ -29,6 +29,7 @@ dependencies = [
     "scipy",
     "pandas",
     "scikit-learn",
+    "threadpoolctl>=3.8.0; sys_platform == 'win32'",
     "scikit-image",
     "opencv-python",
     "tifffile",

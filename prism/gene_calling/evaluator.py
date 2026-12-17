@@ -15,6 +15,26 @@ from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 from scipy import stats
 from tqdm import tqdm
 from .base import ClassificationResult
+from .layer_figures import export_manual_gate_layers
+
+OVERVIEW_LIMIT = 200_000
+
+
+def _display_layers(processed, labels, method, layer_count):
+    """Use physical layers or the joint GMM's one-based, layer-major labels."""
+    if len(processed) != len(labels):
+        raise ValueError("Classification labels and colour coordinates must align")
+    count = getattr(method, "g_layer_num", layer_count)
+    if (getattr(method, "use_layers", True) is False
+            and getattr(method, "use_4d_ratios_only", False)):
+        width = getattr(method, "num_per_layer", 15)
+        # Separate pure-G labels do not occupy a colour triangle.
+        return [((labels > k * width) & (labels <= (k + 1) * width),
+                 f"Labels {k * width + 1}–{(k + 1) * width}") for k in range(count)]
+    if "G_layer" not in processed:
+        raise ValueError("Manual-gate figures require actual G_layer values")
+    layers = processed["G_layer"].to_numpy()
+    return [(layers == k, f"G layer {k}") for k in range(count)]
 
 
 class ClassificationEvaluator:
@@ -324,15 +344,9 @@ class ClassificationEvaluator:
         colors = plt.cm.tab20(np.linspace(0, 1, len(unique_labels)))
         label_to_color = dict(zip(unique_labels, colors))
 
-        # Determine layer panels (decide mode now; masks computed after sampling)
-        faux_layer_by_label = (
-            method is not None
-            and getattr(method, "use_layers", True) is False
-            and getattr(method, "use_4d_ratios_only", False) is True
-        )
-        layer_masks: List[np.ndarray] = []
-        layer_titles: List[str] = []
-        g_layers_to_plot = 2 if faux_layer_by_label else g_layer_num
+        labels = np.asarray(result.labels)
+        layers = _display_layers(processed_data, labels, method, g_layer_num)
+        g_layers_to_plot = len(layers)
 
         # Create figure: square subplots, compact horizontal spacing, no legend
         n_rows = 2
@@ -342,28 +356,12 @@ class ClassificationEvaluator:
 
         # Plot parameters - automatically adjust for dataset size and use sampling for large datasets
         n_points = len(processed_data)
-        max_points_for_plot = 200000  # Maximum points to plot for performance
-
-        if n_points > max_points_for_plot:
-            # Sample data for visualization
-            sample_indices = np.random.choice(
-                n_points, max_points_for_plot, replace=False
-            )
-            plot_data = processed_data.iloc[sample_indices].copy()
-            plot_labels = result.labels[sample_indices]
-            logger.info(
-                f"Sampling {max_points_for_plot} points from {n_points} for visualization"
-            )
-        else:
-            plot_data = processed_data.copy()
-            plot_labels = result.labels
-
-        # Now that plot_labels is defined, compute layer masks if needed
-        if faux_layer_by_label:
-            mask0 = (plot_labels >= 1) & (plot_labels <= 15)
-            mask1 = (plot_labels >= 16) & (plot_labels <= 30)
-            layer_masks = [mask0, mask1]
-            layer_titles = ["Label 1-15", "Label 16-30"]
+        sample = slice(None)
+        if n_points > OVERVIEW_LIMIT:
+            sample = np.random.default_rng(0).choice(n_points, OVERVIEW_LIMIT, replace=False)
+            logger.info("Sampling %d of %d points for the overview", OVERVIEW_LIMIT, n_points)
+        plot_data = processed_data.iloc[sample]
+        plot_labels = labels[sample]
 
         if n_points > 100000:
             s = 0.05  # smaller points for very large datasets
@@ -461,33 +459,13 @@ class ClassificationEvaluator:
         ax_scatter.set_ylim([-0.2, 2.0])  # Fixed range for chn04/A
         ax_scatter.set_title("color_dim_2 vs chn04/A (Layering Channel)")
 
-        # Prepare G_layer array aligned with plot_data if using true G_layer panels
-        plot_g_layer = plot_data.get("G_layer", np.zeros(len(plot_data), dtype=int))
-
-        # Plot layer panels (G-layer or faux label layers)
-        for layer in range(g_layers_to_plot):
+        for layer, (full_mask, title) in enumerate(layers):
             ax_scatter = ax[0, 2 + layer]
             ax_hist = ax[1, 2 + layer]
-
-            if faux_layer_by_label:
-                layer_mask = layer_masks[layer]
-                layer_data = plot_data.loc[layer_mask]
-                layer_labels = plot_labels[layer_mask]
-            else:
-                layer_mask = (plot_g_layer == layer)
-                layer_data = plot_data.loc[layer_mask]
-                layer_labels = plot_labels[layer_mask]
-
-            if faux_layer_by_label:
-                ax_scatter.set_title(layer_titles[layer])
-            else:
-                # For PRISM-style panels where G_layer encodes chn04 layer (0/1),
-                # use more meaningful titles "chn3=0" / "chn3=1" when applicable.
-                unique_layers = np.unique(plot_g_layer)
-                if np.array_equal(np.sort(unique_layers[unique_layers >= 0]), np.array([0, 1])):
-                    ax_scatter.set_title(f"chn3={layer}")
-                else:
-                    ax_scatter.set_title(f"G Layer {layer}")
+            layer_mask = full_mask[sample]
+            layer_data = plot_data.loc[layer_mask]
+            layer_labels = plot_labels[layer_mask]
+            ax_scatter.set_title(title)
 
             # Plot labeled points
             for label in unique_labels:
@@ -541,6 +519,11 @@ class ClassificationEvaluator:
         plt.savefig(plot_path, dpi=300, bbox_inches="tight")
         plt.close()
 
+        # Drawing gates requires every assigned point, including rare clusters.
+        export_manual_gate_layers(
+            processed_data, labels, [mask for mask, _ in layers], output_dir,
+            label_to_color, point_size=s, alpha=alpha,
+        )
         return plot_path
 
     def _preprocess_for_visualization(self, data: pd.DataFrame) -> pd.DataFrame:
@@ -694,11 +677,7 @@ class ClassificationEvaluator:
             else self._preprocess_for_visualization(data)
         )
         labels = np.asarray(result.labels)
-        g_layer = np.asarray(
-            processed["G_layer"]
-            if "G_layer" in processed.columns
-            else np.zeros(len(processed), dtype=int)
-        )
+        layers = _display_layers(processed, labels, method, g_layer_num)
         keep = (conf >= confidence_threshold) & (labels != -1)
 
         uniq = np.unique(labels[labels != -1])
@@ -706,13 +685,13 @@ class ClassificationEvaluator:
         lab2col = {lab: colors[i] for i, lab in enumerate(uniq)}
         xrange, yrange = [-0.8, 0.8], [-0.6, 0.8]
 
-        n_layers = max(g_layer_num, int(g_layer.max()) + 1 if len(g_layer) else 1)
+        n_layers = len(layers)
         cd1 = processed["color_dim_1"].to_numpy()
         cd2 = processed["color_dim_2"].to_numpy()
         fig, ax = plt.subplots(1, n_layers, figsize=(5.5 * n_layers, 5), squeeze=False)
-        for layer in range(n_layers):
+        for layer, (mask, title) in enumerate(layers):
             a = ax[0, layer]
-            m = keep & (g_layer == layer)
+            m = keep & mask
             if m.any():
                 a.scatter(
                     cd1[m], cd2[m], s=0.3, alpha=0.3,
@@ -723,7 +702,7 @@ class ClassificationEvaluator:
             a.set_xticks([])
             a.set_yticks([])
             a.set_title(
-                f"G-layer {layer}  conf>={confidence_threshold}  (n={int(m.sum()):,})",
+                f"{title}  conf>={confidence_threshold}  (n={int(m.sum()):,})",
                 fontsize=9,
             )
         n_lab = int((labels != -1).sum())

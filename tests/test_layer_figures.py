@@ -55,3 +55,32 @@ def test_rejects_unmappable_input(tmp_path, bad):
     with pytest.raises(ValueError):
         export_manual_gate_layers(data, labels, [np.array([True])],
                                   tmp_path, {1: '#0072B2'})
+
+
+@pytest.mark.parametrize("joint", [False, True])
+def test_generic_overview_sampling_does_not_limit_gate_export(tmp_path, monkeypatch, joint):
+    from types import SimpleNamespace
+    from prism.gene_calling import evaluator
+
+    # Non-contiguous indices ensure the overview and layer masks use positions.
+    data = pd.DataFrame({
+        "color_dim_1": [-.3, -.1, .1, .2, .3],
+        "color_dim_2": [.1, .2, .3, .1, .1],
+        "chn04/A": [.01, .1, .2, .3, .5],
+        "G_layer": [0, 0, 0, 0, 0] if joint else [0, 1, 2, 2, -1],
+    }, index=[15, 24, 26, 50, 67])
+    method = SimpleNamespace(use_layers=False, use_4d_ratios_only=True,
+                             num_per_layer=21, g_layer_num=3, preprocess=lambda x: x)
+    labels = np.array([1, 22, 43, 63, 64 if joint else -1])
+    monkeypatch.setattr(evaluator, "OVERVIEW_LIMIT", 2)
+    path = ClassificationEvaluator({}).visualize_channel_space(
+        ClassificationResult(labels=labels), data, tmp_path, g_layer_num=3,
+        method=method if joint else None,
+    )
+    assert path.is_file()
+    meta = yaml.safe_load((tmp_path / "layer_figures.yaml").read_text())
+    assert [info["cluster_labels"] for info in meta["layers"].values()] == [
+        [1], [22], [43, 63]
+    ]
+    assert [info["n_spots"] for info in meta["layers"].values()] == [1, 1, 2]
+    assert len(list(tmp_path.glob("*-layer*.png"))) == 6
