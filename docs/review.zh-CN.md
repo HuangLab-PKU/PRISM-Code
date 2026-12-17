@@ -1,8 +1,10 @@
 [English](review.md) · **简体中文**   |   [文档首页](README.zh-CN.md)
 
-# PRISM30 手圈与辅助分类
+# PRISM 手圈与辅助分类
 
-先按[完整示例](walkthrough.zh-CN.md)生成图像，或[导入原始点表](run-pipeline.zh-CN.md)。默认方案为 `prism30_review_v1`。显式指定 `prism30_codebook_v1` 时仍使用原来的四通道联合拟合和输出。复跑旧实验时保留原代码版本、码本和原始输入。PRISM31、PRISM46、PRISM64 和 VIS 保留各自的方案。
+[选择码本与分层方案](codebooks.zh-CN.md) · PRISM30、31、45、46、63、64
+
+先按[完整示例](walkthrough.zh-CN.md)生成图像，或[导入原始点表](run-pipeline.zh-CN.md)。下文的两层示例使用默认方案  `prism30_review_v1`。显式指定 `prism30_codebook_v1` 时仍使用原来的四通道联合拟合和输出。复跑旧实验时保留原代码版本、码本和原始输入。不同 panel 需选择对应的复核方案。VIS 有独立流程。
 
 ## 在 run.yaml 中选择模式
 
@@ -31,6 +33,8 @@ calling:
 
 ## 先看分层点云
 
+三层设计或带纯 G 槽的设计请同时查看[分层规则](codebooks.zh-CN.md)。
+
 1. B 通道先减去 `blue_from_g × G`，负值截为零。按 Ye、B、R、G 的顺序乘以各通道增益。A 表示校正后三个颜色通道的和。
 2. 保留 A > 0、A + G ≥ `min_total` 的点。设置了 `max_colour` 时还要求 A ≤ 该值。检查原始点云和校正后的直方图。调整层阈值不会恢复被强度条件排除的点。
 3. G/A 小于等于下界时进入低层，大于等于上界时进入高层，中间开区间暂不分类。先确定坐标和层，再拟合。在线调整阈值能让中间带的点重新进入图层，不会重写原表。
@@ -45,7 +49,7 @@ python -m prism.pipeline --config run.yaml --audit
 python -m prism.gating --config run.yaml serve --port 8765
 ```
 
-在同一台电脑打开 http://127.0.0.1:8765/ 。**Density range** 只调显示。**Adjust layers** 的橙色区域为拒识带，改完后需重新检查两层。**Flagged targets only** 只筛选初始诊断标出的目标，其他门也要核对。点击已有门拖动顶点，或删除重画。**Start blank** 清空草稿重新手圈，**Restore suggestions** 恢复初始建议。证据不足时允许没有建议门，未打印位置不能圈为目标。
+在同一台电脑打开 http://127.0.0.1:8765/ 。**Density range** 只调显示。**Adjust layers** 的橙色区域为拒识带，改完后需重新检查所有层。**Flagged targets only** 只筛选初始诊断标出的目标，其他门也要核对。点击已有门拖动顶点，或删除重画。**Start blank** 清空草稿重新手圈，**Restore suggestions** 恢复初始建议。证据不足时允许没有建议门，未打印位置不能圈为目标。
 
 用 **Download gates** 保存复核后的 JSON，然后执行以下命令。
 

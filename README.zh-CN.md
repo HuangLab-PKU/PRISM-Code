@@ -2,6 +2,8 @@
 
 # PRISM Code
 
+[选择码本与分层方案](docs/codebooks.zh-CN.md) · PRISM30、31、45、46、63、64
+
 PRISM30 默认使用[辅助复核](docs/review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
 
 PRISM 通过单轮成像中的颜色与强度组合识别 RNA。输入拼接图像或逐点原始强度表，输出每个点的基因判定、颜色空间图和质控报告。DAPI 分割可单独运行。

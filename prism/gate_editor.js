@@ -414,7 +414,9 @@ async function openEditor() {
     const displayedCuts = () => layerCuts ?? info.cuts;
     const inputs = info.cuts.map((_, index) => {
       const label = document.createElement("label");
-      label.textContent = info.band ? ["Low G ≤", "High G ≥"][index] : "Cut " + (index + 1);
+      const names = info.cuts.length === 2 ? ["Low G ≤", "High G ≥"]
+        : ["Low G ≤", "Middle G ≥", "Middle G ≤", "High G ≥"];
+      label.textContent = info.band ? names[index] : "Cut " + (index + 1);
       const input = document.createElement("input");
       input.type = "number";
       input.step = "any";
@@ -437,10 +439,13 @@ async function openEditor() {
           Math.max(1, width / info.histogram.length - .4), bar);
       });
       if (info.band) {
-        const [left, right] = displayedCuts();
+        const boundaries = displayedCuts();
         brush.fillStyle = "rgba(255, 161, 69, .30)";
-        brush.fillRect((left - min) * width / (max - min), 0,
-                       (right - left) * width / (max - min), height);
+        for (let i = 0; i < boundaries.length; i += 2) {
+          const x = (boundaries[i] - min) * width / (max - min);
+          const span = (boundaries[i + 1] - boundaries[i]) * width / (max - min);
+          brush.fillRect(x, 0, span, height);
+        }
       }
       brush.strokeStyle = "#a8e64c";
       brush.lineWidth = 2;
@@ -457,11 +462,11 @@ async function openEditor() {
       const next = [...displayedCuts()];
       if (!Number.isFinite(value)) { repaint(); return; }
       const low = info.band && !index ? 0 : (next[index - 1] ?? min) + separation;
-      const high = info.band && index === 1 ? Infinity : (next[index + 1] ?? max) - separation;
+      const high = info.band && index === next.length - 1 ? Infinity : (next[index + 1] ?? max) - separation;
       if (low >= high) { repaint(); return; }
       next[index] = clamp(value, low, high);
       layerCuts = next;
-      if (review) status("Layer membership changed. Recheck all gates on both layers.");
+      if (review) status("Layer membership changed. Recheck all layers.");
       dirty = true;
       el("view").value = "1";
       el("view").disabled = true;
@@ -684,8 +689,9 @@ async function openEditor() {
   moveViewport();
   if (review) {
     el("review-tools").hidden = false;
-    el("review-title").textContent = "PRISM30 · " + review.mode;
-    el("review-hint").textContent = "The amber band is excluded. Unselected spots are exported as Other. " +
+    el("review-title").textContent = "PRISM" + bundle.panel_size + " · " + review.mode;
+    el("review-hint").textContent = "Amber bands are excluded. Unselected grid spots become Other. " +
+      (review.pure_layer == null ? "" : "Separate pure-G detections: " + review.pure_layer.toLocaleString() + ". ") +
       (bundle.diagnostics ? "Flags describe the original draft." : "");
     el("flag-filter").hidden = !bundle.suggestions;
     el("restore-proposals").hidden = !bundle.suggestions;

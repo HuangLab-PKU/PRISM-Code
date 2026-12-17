@@ -1,8 +1,10 @@
 **English** · [简体中文](review.zh-CN.md)   |   [Documentation](README.md)
 
-# PRISM30 review
+# PRISM review
 
-Start with the [image walkthrough](walkthrough.md) or [raw tables](run-pipeline.md). The default profile is `prism30_review_v1`. The explicit `prism30_codebook_v1` profile retains joint four-channel fitting and its original outputs. Keep old inputs, codebooks and software revisions for replay. PRISM31, PRISM46, PRISM64 and VIS keep their own profiles.
+[Choose a codebook and layer design](codebooks.md) · PRISM30, 31, 45, 46, 63, 64
+
+Start with the [image walkthrough](walkthrough.md) or [raw tables](run-pipeline.md). The following two-layer example uses the default profile `prism30_review_v1`. The explicit `prism30_codebook_v1` profile retains joint four-channel fitting and its original outputs. Keep old inputs, codebooks and software revisions for replay. Select the matching review profile for each panel. VIS has a separate workflow.
 
 ## Choose one mode in run.yaml
 
@@ -12,7 +14,7 @@ Start with the [image walkthrough](walkthrough.md) or [raw tables](run-pipeline.
 | `assisted` (default) | Prepare the same layers. Propose gates from density or a reviewed template. Inspect `mapping_suggested.csv`. | `AWAITING_REVIEW` |
 | `automatic` | Fit and apply the same density gates unattended. Inspect `mapping_automatic.csv`. | `AUTOMATIC_COMPLETE` |
 
-No mode launches a browser. Only the new review profile accepts these options. If an existing config omitted `profile`, make the old profile explicit before reproducing it. Use a new output directory for changed recipes.
+No mode launches a browser. Only review profiles accept these options. If an existing config omitted `profile`, make the old profile explicit before reproducing it. Use a new output directory for changed recipes.
 
 ```yaml
 profile: prism30_review_v1
@@ -31,6 +33,8 @@ This excerpt extends the [complete input declaration](run-pipeline.md#import-sav
 
 ## Prepare and inspect the point clouds
 
+For additional layers or a pure-G slot, follow [the panel-specific rules](codebooks.md).
+
 1. Subtract `blue_from_g × G` from B and floor at zero. Apply positive gains in canonical Ye, B, R, G order. A is the sum of the three corrected colour channels.
 2. Retain A > 0, A + G ≥ `min_total` and, if specified, A ≤ `max_colour`. Inspect the raw views and corrected channel histograms. A filtered spot cannot re-enter by editing a layer cut.
 3. Assign low G at G/A ≤ the first boundary, high G at G/A ≥ the second. The open interval is unassigned. The geometry is frozen before fitting. A point in the gap can re-enter a layer when you change the cuts online. The underlying automatic tables stay unchanged.
@@ -45,7 +49,7 @@ python -m prism.pipeline --config run.yaml --audit
 python -m prism.gating --config run.yaml serve --port 8765
 ```
 
-Open http://127.0.0.1:8765/ on the same machine. Adjust **Density range** to see the peaks. In **Adjust layers**, the amber interval separates low and high G. Adjusting it changes membership, so review both layers again. **Flagged targets only** filters the list by the original diagnostics. Check unflagged gates too. Click a saved gate to move vertices, remove it to redraw, or choose **Start blank**. **Restore suggestions** reloads the initial draft. A proposal may be missing when evidence is weak. Unprinted controls cannot receive target gates.
+Open http://127.0.0.1:8765/ on the same machine. Adjust **Density range** to see the peaks. In **Adjust layers**, the amber interval separates low and high G. Adjusting it changes membership, so review all layers again. **Flagged targets only** filters the list by the original diagnostics. Check unflagged gates too. Click a saved gate to move vertices, remove it to redraw, or choose **Start blank**. **Restore suggestions** reloads the initial draft. A proposal may be missing when evidence is weak. Unprinted controls cannot receive target gates.
 
 Save the reviewed JSON with **Download gates**. For a separate checked delivery use:
 

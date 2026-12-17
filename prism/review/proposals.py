@@ -5,6 +5,7 @@ from scipy.ndimage import gaussian_filter, label
 from skimage.measure import approximate_polygon, find_contours
 
 from prism.channels import PRISM_CHANNELS
+from prism.codebooks import DESIGNS
 from prism.gating import polygon_vertices
 from prism.gene_calling.anchored import AnchoredMixture
 from prism.gene_calling.codebook_profile import load_codebook
@@ -81,7 +82,8 @@ def fit_layer(points, slots, anchors, settings, lower, upper, layer):
 
 def propose(workspace):
     ctx = workspace.ctx
-    cfg = Settings.parse(ctx.options)
+    spec = DESIGNS[ctx.profile.slots]
+    cfg = Settings.parse(ctx.options, spec.layers)
     template = ctx.config.get("template")
     cuts = None
     if template:
@@ -89,9 +91,10 @@ def propose(workspace):
     else:
         gates, flags = [], {}
         book = load_codebook(ctx)
+        grid = book.iloc[:spec.grid_size]
         for k, indices in workspace.rows.items():
-            rows = book[book.chn04 == k]
-            anchors = project(rows[list(PRISM_CHANNELS[:3])].to_numpy(float) / 4)
+            rows = grid[grid.chn04 == k]
+            anchors = project(rows[list(PRISM_CHANNELS[:3])].to_numpy(float) / spec.colour_sum)
             slots = [int(j) + 1 for j in rows.index]
             proposals, problems = fit_layer(
                 workspace.points[indices], slots, anchors, cfg,
@@ -123,6 +126,8 @@ def propose(workspace):
     for slot in disputed:
         flags[slot] = "overlap: redraw"
     doc["gates"] = [gate for gate in accepted if gate["probe"] not in disputed]
+    if spec.pure:
+        flags[spec.slots] = "pure layer"
     for slot, kind in ctx.classes.items():
         if kind == "unprinted":
             flags[slot] = "unprinted control"

@@ -11,7 +11,8 @@ def comparison(workspace, document, evidence, directory, *, reviewed=False):
     cuts = workspace.cuts(document)
     limits = list(zip(workspace.lower, workspace.upper))
     for rejected in (False, True):
-        fig, axes = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
+        n = len(workspace.rows)
+        fig, axes = plt.subplots(1, n, figsize=(5.5 * n, 5), layout="constrained")
         for layer, ax in enumerate(axes):
             rows, _ = workspace.layer_rows(layer, cuts)
             if rejected:

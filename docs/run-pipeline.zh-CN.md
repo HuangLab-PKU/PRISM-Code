@@ -2,6 +2,8 @@
 
 # 运行 PRISM
 
+[选择码本与分层方案](codebooks.zh-CN.md) · PRISM30、31、45、46、63、64
+
 PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM，自动模式可独立运行。新方案保留全部点，未选中点为 `Other`。
 
 ## 发表版编号
@@ -24,6 +26,11 @@ PRISM30 默认使用[辅助复核](review.zh-CN.md)。手圈可完全跳过 GMM�
 | profile | 设计与用途 | calibration_id |
 | --- | --- | --- |
 | `prism30_review_v1` | 默认，先分层再手圈或建议门 | `prism30_raw_identity_v1` |
+| `prism31_review_v1` | 2 × 15 + 纯 G | `prism31_run_calibrated_v1` |
+| `prism45_review_v1` | 3 × 15 | `prism45_raw_identity_v1` |
+| `prism46_review_v1` | 3 × 15 + 纯 G | `prism46_run_calibrated_v1` |
+| `prism63_review_v1` | 3 × 21 | `prism63_raw_identity_v1` |
+| `prism64_review_v1` | 3 × 21 + 纯 G | `prism64_run_calibrated_v1` |
 | `prism30_codebook_v1` | 兼容旧版联合拟合 | `prism30_raw_identity_v1` |
 | `prism31_legacy_v1` | 30 个颜色码和独立纯层槽位 | `prism31_legacy_optics_v1` |
 | `prism46_v1` | 45 个颜色码和独立纯层槽位 | `prism46_exp20_optics_v1` |

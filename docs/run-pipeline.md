@@ -2,6 +2,8 @@
 
 # Run PRISM
 
+[Choose a codebook and layer design](codebooks.md) · PRISM30, 31, 45, 46, 63, 64
+
 PRISM30 defaults to [assisted review](review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
 
 ## Publication numbering
@@ -30,6 +32,11 @@ A run config declares the numerical profile, run ID, panel and acquisition profi
 | Profile | Geometry and decoder | Required calibration |
 | --- | --- | --- |
 | `prism30_review_v1` | Default, prepare layers before drawing or suggesting gates | `prism30_raw_identity_v1` |
+| `prism31_review_v1` | 2 × 15 + pure G | `prism31_run_calibrated_v1` |
+| `prism45_review_v1` | 3 × 15 | `prism45_raw_identity_v1` |
+| `prism46_review_v1` | 3 × 15 + pure G | `prism46_run_calibrated_v1` |
+| `prism63_review_v1` | 3 × 21 | `prism63_raw_identity_v1` |
+| `prism64_review_v1` | 3 × 21 + pure G | `prism64_run_calibrated_v1` |
 | `prism30_codebook_v1` | Legacy joint codebook GMM | `prism30_raw_identity_v1` |
 | `prism31_legacy_v1` | 30 colour words plus the layer-only slot | `prism31_legacy_optics_v1` |
 | `prism46_v1` | 45 colour words plus the layer-only slot, exp20 recipe | `prism46_exp20_optics_v1` |

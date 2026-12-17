@@ -37,7 +37,7 @@ def publish_counts(ctx, calls, directory, count_dir, mode):
 def finalize(ctx, gates_path, directory):
     """Accept an explicitly selected document. Only a final receipt marks completion."""
     if not ctx.review:
-        raise ValueError("Finalization requires a PRISM30 review run")
+        raise ValueError("Finalization requires a PRISM review run")
     if directory.exists():
         raise FileExistsError(directory)
     with gates_path.open("rb") as stream:

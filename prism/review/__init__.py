@@ -1,1 +1,1 @@
-"""Calibrated PRISM30 review and selective calling."""
+"""Calibrated PRISM review and selective calling."""

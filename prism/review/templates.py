@@ -18,7 +18,7 @@ def _moments(points):
 
 def save_template(ctx, gates_path: Path, output: Path):
     if not ctx.review:
-        raise ValueError("Templates require a calibrated PRISM30 review")
+        raise ValueError("Templates require a calibrated PRISM review")
     with gates_path.open("rb") as stream:
         data = stream.read(MAX_GATE_BYTES + 1)
     if len(data) > MAX_GATE_BYTES:
@@ -54,7 +54,8 @@ def transfer(ws, template, cfg):
     adjusted, flags = [], {}
     for gate in gates:
         slot, layer = gate["probe"], gate["layer"]
-        if (type(slot) is not int or type(layer) is not int or slot not in ws.ctx.panel
+        if (type(slot) is not int or type(layer) is not int or layer not in ws.rows
+                or slot not in ws.ctx.panel
                 or ws.review["slot_layers"][str(slot)] != layer
                 or ws.ctx.classes[slot] == "unprinted"):
             raise ValueError("Template slot and layer differ from the panel")

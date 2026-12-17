@@ -1,8 +1,9 @@
-"""PRISM30 review stage contracts and provenance."""
+"""PRISM review stage contracts and provenance."""
 
 import hashlib
 import json
 
+from prism.codebooks import DESIGNS
 from .geometry import Settings
 
 PROFILE = "prism30_review_v1"
@@ -11,7 +12,6 @@ PREPARE = (
     "intensity_labeled.csv", "review.json", "figures/layer_figures.yaml",
     "figures/hist_raw.png", "figures/hist_intensity.png", "figures/ColorSpace_3view.png",
     "figures/hist_chn.png", "figures/hist_chn_layer.png",
-    *(f"figures/{view}-layer{k}.png" for view in (1, 2) for k in (1, 2)),
 )
 SUGGEST = (
     "suggestions.json", "gate_diagnostics.json", "gene_counts.csv",
@@ -37,13 +37,16 @@ def mapping_name(ctx):
 
 def outputs(ctx, stage):
     if stage == "prepare":
-        return PREPARE
+        extra = ("pure_layer.csv",) if DESIGNS[ctx.profile.slots].pure else ()
+        layers = range(1, ctx.profile.layers + 1)
+        return (*PREPARE, *extra,
+                *(f"figures/{view}-layer{k}.png" for view in (1, 2) for k in layers))
     if stage == "suggest":
         return (*SUGGEST, mapping_name(ctx))
     raise ValueError(f"Unknown review stage: {stage}")
 
 
-def check_config(config):
+def check_config(config, layers):
     if config.get("mode", "assisted") not in MODES:
         raise ValueError("Choose mode manual, assisted or automatic")
     if config.get("publish_density"):
@@ -54,7 +57,7 @@ def check_config(config):
         if not isinstance(config["template"], str) or not config["template"].strip():
             raise ValueError("Expected a template path")
     options = config.get("calling")
-    Settings.parse({} if options is None else options)
+    Settings.parse({} if options is None else options, layers)
 
 
 def design(ctx):
@@ -63,7 +66,7 @@ def design(ctx):
         "codebook_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "panel_sha256": ctx.panel_sha256,
         "acquisition_sha256": ctx.acquisition_sha256,
-        "geometry": Settings.parse(ctx.options).geometry(),
+        "geometry": Settings.parse(ctx.options, ctx.profile.layers).geometry(),
     }
 
 

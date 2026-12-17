@@ -67,7 +67,7 @@ INTERMEDIATE = ('params.yaml', 'intensity_preprocessed.csv', 'intensity_labeled.
 
 
 def product(ctx, name):
-    if name in INTERMEDIATE:
+    if name in INTERMEDIATE or name == "pure_layer.csv":
         return ctx.work_dir / name
     if name == 'gene_counts.csv':
         return ctx.log_dir / name
@@ -114,7 +114,7 @@ def inputs_for(ctx, stage):
     if stage == "validate":
         return tuple(name for prior in stages_for(ctx)[:-1] for name in outputs_for(ctx, prior))
     if ctx.review:
-        return ("position.csv", *contract.PREPARE) if stage == "suggest" else ("intensity.csv", "position.csv")
+        return ("position.csv", *contract.outputs(ctx, "prepare")) if stage == "suggest" else ("intensity.csv", "position.csv")
     if stage == "preprocess":
         return ("position.csv", "intensity.csv")
     if ctx.profile.implementation in {"prism30", "prism64"}:
@@ -389,8 +389,11 @@ def main(argv=None):
             options.append('--qc-only')
         return run_vis(options)
     ctx = load_context(args.config)
-    if ctx.profile.implementation in {"prism30", "prism64"} and not ctx.config.get("codebook"):
+    if (ctx.review or ctx.profile.implementation in {"prism30", "prism64"}) and not ctx.config.get("codebook"):
         raise ValueError("Declare codebook for the selected codebook profile")
+    if ctx.config.get("codebook") and not ctx.review and ctx.profile.implementation in {"prism31", "prism46"}:
+        from .gene_calling.codebook_profile import check_production_order
+        check_production_order(ctx)
     if args.run_id is not None and args.run_id != ctx.run_id:
         raise ValueError('CLI/config run_id differ')
     ctx.read_dir.mkdir(parents=True, exist_ok=True)

@@ -18,6 +18,7 @@ import yaml
 
 from .run_context import load_context
 from .review import contract
+from .codebooks import DESIGNS
 from .review.geometry import band_layers
 
 MAX_GATE_BYTES = 384 * 1024
@@ -50,7 +51,10 @@ def source_files(ctx):
     if ctx.review:
         extra = {"review": ctx.read_dir / "review.json",
                  "codebook": ctx.resolve(ctx.config["codebook"])}
-        if contract.read_json(extra["review"])["design"] != contract.design(ctx):
+        report = contract.read_json(extra["review"])
+        if "pure_layer" in report:
+            extra["pure_layer"] = ctx.work_dir / "pure_layer.csv"
+        if report["design"] != contract.design(ctx):
             raise ValueError("Review calibration, codebook or panel changed")
     return meta, {
         **extra,
@@ -87,7 +91,9 @@ def manifest(ctx, source, meta, *, server=False, baseline=None, layer_score=None
     for index, info in meta["layers"].items():
         images = [f"{view}-layer{int(index)}.png" for view in (1, 2)]
         layers[int(info["G_layer"])] = images
-    names = {probe: gene for probe, gene in ctx.panel.items() if ctx.classes[probe] != "unprinted"}
+    names = {probe: gene for probe, gene in ctx.panel.items()
+             if ctx.classes[probe] != "unprinted"
+             and not (ctx.review and DESIGNS[ctx.profile.slots].pure and probe == ctx.profile.slots)}
     return {
         "source": source,
         "layers": layers,
@@ -131,6 +137,8 @@ def add_review_data(workspace, bundle):
     if not workspace.review:
         return
     bundle["review"] = workspace.review
+    bundle["panel_size"] = workspace.ctx.profile.slots
+
     path = workspace.ctx.read_dir / "suggestions.json"
     if path.is_file() and workspace.review["mode"] != "manual":
         suggestions = contract.read_json(path)
@@ -219,7 +227,11 @@ class GateWorkspace:
         score_name = next((name for name in ("layer_value", "chn04/A", "G/A")
                            if name in fields), None)
         columns = ["index", "CD_1", "CD_2", "G_layer", "label"]
-        spots = pd.read_csv(paths["coordinates"], usecols=columns + ([score_name] if score_name else []))
+        # Preserve exact score endpoints without changing legacy polygon coordinates.
+        if score_name:
+            columns.append(score_name)
+        spots = pd.read_csv(paths["coordinates"], usecols=columns,
+                            converters={score_name: float} if self.review and score_name else None)
         if spots["index"].hasnans or not spots["index"].is_unique:
             raise ValueError("Gate coordinates have missing or duplicate spot IDs")
         self.ids = pd.Index(spots["index"])
@@ -254,7 +266,8 @@ class GateWorkspace:
         self.score = spots[score_name].to_numpy(float) if score_name else None
         self.score_info = None
         if self.review:
-            if (len(spots) + self.review["intensity_excluded"] != self.review["input"]
+            if (len(spots) + self.review["intensity_excluded"]
+                    + self.review.get("pure_layer", 0) != self.review["input"]
                     or not spots.label.eq(0).all()):
                 raise ValueError("Review points must preserve neutral, pre-fit identities")
             # Intensity exclusions never enter this table. Keep the open band
@@ -276,7 +289,7 @@ class GateWorkspace:
             self.score_xs = self.points[self.score_rows, 0]
             self.score_outside = np.empty(0, dtype=int)
             # Limit the histogram viewport only. Outliers enter the last bin.
-            high = max(float(np.quantile(self.score, .995)), band[1] * 1.5)
+            high = max(float(np.quantile(self.score, .995)), band[-1] * 1.5)
             counts, edges = np.histogram(np.minimum(self.score, high), bins=96, range=(0, high))
             self.score_info = dict(range=[0, high], cuts=band, band=True,
                                    histogram=counts.tolist(), edges=edges.tolist())
@@ -495,7 +508,7 @@ def apply_masks(ctx, bundle: Path, masks: list, output: Path) -> None:
     expected = manifest(ctx, workspace.source, workspace.meta)
     if isinstance(saved, dict):
         # Recolouring does not affect the image hashes or the mask coordinate system.
-        for key in ("density", "review", "suggestions", "diagnostics", "adjusted_density"):
+        for key in ("density", "review", "panel_size", "suggestions", "diagnostics", "adjusted_density"):
             saved.pop(key, None)
     if saved != json.loads(json.dumps(expected)):
         raise ValueError("Mask bundle does not match the run")

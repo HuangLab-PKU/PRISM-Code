@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Ship [six publication-ordered grade tables](codebooks.md) with matching review profiles. Three-layer designs use two independent rejection bands. Pure-G words are handled separately.
+- Preserve exact layer scores at CSV boundaries. Keep existing PR31 and PR46 production recipes and check any explicit grade table against their fixed order.
+
 - **PRISM30 numbering correction.** The example codebook now follows the [published slot order](run-pipeline.md#publication-numbering). The grade words at PR6–15 and PR21–30 have changed. Preserve existing panel/codebook pairs for replay. The optional PoSTcode ratio generator now groups slots by layer and emits the channel names its loader expects.
 
 - Adjust the [density range](manual_gating.md#adjust-density-without-changing-a-gate) in the hosted and offline editors. Re-export older review bundles to enable the new controls.

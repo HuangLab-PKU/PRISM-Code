@@ -128,6 +128,8 @@ def panel_figures(mapping: pd.DataFrame, panel: dict, directory: Path) -> None:
     fig, axes = plt.subplots(rows, columns, figsize=(columns * 2.5, rows * 2.5),
                              layout="constrained")
     limits = [(mapping[c].min() - .5, mapping[c].max() + .5) for c in ("X", "Y")]
+    for ax in axes.flat[len(slots):]:
+        ax.set_axis_off()
     for ax, p in zip(axes.flat, slots):
         if counts[p]:
             sub = groups.get_group(p)

@@ -776,35 +776,10 @@ class GMMMethod:
         return full_centroids
 
     def _ring_spiral_order_unified(self, color_grade: int):
-        """Generate ring-spiral triplet indices in unified order (chn03,chn01,chn02)."""
-        S = color_grade - 1
-        order = []
-        for r in range(0, S + 1):
-            S_prime = S - 3 * r
-            if S_prime < 0:
-                break
-            ring_points = []
-            if S_prime == 0:
-                ring_points.append((0, 0, 0))
-            else:
-                edge_AB = [(S_prime - t, t, 0) for t in range(0, S_prime + 1)]  # chn03->chn01
-                edge_BC = [(0, S_prime - t, t) for t in range(0, S_prime + 1)]  # chn01->chn02
-                edge_CA = [(t, 0, S_prime - t) for t in range(0, S_prime + 1)]  # chn02->chn03
-                seq = edge_AB + edge_BC + edge_CA
-                seen = set()
-                for p in seq:
-                    if p not in seen:
-                        seen.add(p)
-                        ring_points.append(p)
-            ring_points_orig = [(a + r, b + r, c + r) for (a, b, c) in ring_points]
-            order.extend(ring_points_orig)
-        order = [t for t in order if sum(t) == (color_grade - 1) and all(0 <= v <= (color_grade - 1) for v in t)]
-        out, seen = [], set()
-        for t in order:
-            if t not in seen:
-                seen.add(t)
-                out.append(t)
-        return out
+        """Use the same R, Ye, B grade identities as the shipped codebooks."""
+        from prism.codebooks import colour_triplets
+
+        return colour_triplets(color_grade)
 
     def _apply_centroid_constraints(
         self,

@@ -10,53 +10,10 @@ from typing import List, Tuple, Optional
 
 
 def ring_spiral_order_unified(color_grade: int) -> List[Tuple[int, int, int]]:
-    """
-    Generate ring-spiral triplet indices in colour order (R, Ye, B).
-    
-    This is the same logic as in gmm_method.py but extracted for codebook generation.
-    
-    Args:
-        color_grade: Number of grading levels (5 for PRISM30)
-    
-    Returns:
-        List of (i1, i2, i4) tuples representing color combinations
-    """
-    S = color_grade - 1
-    order = []
-    for r in range(0, S + 1):
-        S_prime = S - 3 * r
-        if S_prime < 0:
-            break
-        ring_points = []
-        if S_prime == 0:
-            ring_points.append((0, 0, 0))
-        else:
-            edge_AB = [(S_prime - t, t, 0) for t in range(0, S_prime + 1)]  # R -> Ye
-            edge_BC = [(0, S_prime - t, t) for t in range(0, S_prime + 1)]  # Ye -> B
-            edge_CA = [(t, 0, S_prime - t) for t in range(0, S_prime + 1)]  # B -> R
-            seq = edge_AB + edge_BC + edge_CA
-            seen = set()
-            for p in seq:
-                if p not in seen:
-                    seen.add(p)
-                    ring_points.append(p)
-        ring_points_orig = [(a + r, b + r, c + r) for (a, b, c) in ring_points]
-        order.extend(ring_points_orig)
-    
-    # Filter to valid combinations: sum == (color_grade - 1) and all values in range
-    order = [
-        t for t in order 
-        if sum(t) == (color_grade - 1) and all(0 <= v <= (color_grade - 1) for v in t)
-    ]
-    
-    # Remove duplicates
-    out, seen = [], set()
-    for t in order:
-        if t not in seen:
-            seen.add(t)
-            out.append(t)
-    
-    return out
+    """Retain the existing helper API while sharing the publication ordering."""
+    from prism.codebooks import colour_triplets
+
+    return colour_triplets(color_grade)
 
 
 def indices_to_ratios(indices: Tuple[int, int, int]) -> Tuple[float, float, float]:

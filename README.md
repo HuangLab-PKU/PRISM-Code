@@ -2,6 +2,8 @@
 
 # PRISM Code
 
+[Choose a codebook and layer design](docs/codebooks.md) · PRISM30, 31, 45, 46, 63, 64
+
 PRISM30 defaults to [assisted review](docs/review.md). Manual mode skips GMM. Automatic mode runs unattended. Review mappings retain unassigned spots as `Other`.
 
 PRISM identifies RNA molecules from colour and intensity measurements in a single imaging round. This repository starts with stitched images or raw per-spot intensities and produces spot assignments, diagnostic plots and quality reports. DAPI segmentation is a separate step.

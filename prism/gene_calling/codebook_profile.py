@@ -6,6 +6,7 @@ import pandas as pd
 import yaml
 
 from prism.channels import PRISM_CHANNELS, read_intensity_csv, require_prism_channels
+from prism.codebooks import DESIGNS, FIELDS
 from prism.gene_calling.layer_figures import export_manual_gate_layers
 from prism.gene_calling.methods.codebook_gmm_method import CodebookGMMMethod
 from prism.qc import codebook_figures, generate_gene_calling_qc
@@ -14,24 +15,41 @@ from prism.qc import codebook_figures, generate_gene_calling_qc
 def load_codebook(ctx):
     codebook = pd.read_csv(ctx.resolve(ctx.config["codebook"]))
     expected = [f"PRISM_{slot:02d}" for slot in sorted(ctx.panel)]
-    if codebook.gene.duplicated().any() or set(codebook.gene) != set(expected):
+    if "gene" not in codebook or codebook.gene.duplicated().any() or set(codebook.gene) != set(expected):
         raise ValueError(f"Codebook must explicitly identify all {ctx.profile.slots} slots")
     require_prism_channels(codebook.columns)
     codebook = codebook.set_index("gene").loc[expected].reset_index()
     layer = ctx.profile.layer_axis
     axes = list(ctx.profile.color_axes)
-    pure_slots = codebook[axes].sum(axis=1) == 0
     words = codebook[list(PRISM_CHANNELS)]
-    upper_grade = 5 if ctx.profile.implementation == "prism64" else 4
+    if not all(pd.api.types.is_numeric_dtype(v) and not pd.api.types.is_bool_dtype(v)
+               for v in words.dtypes):
+        raise ValueError("Codebook grade columns must be numeric")
+    pure_slots = codebook[axes].sum(axis=1) == 0
+    spec = DESIGNS[ctx.profile.slots]
+    upper_grade = spec.colour_sum
     color_words = words.loc[~pure_slots]
     if (words.duplicated().any() or not color_words[axes].sum(axis=1).eq(upper_grade).all()
             or not color_words[layer].isin(range(ctx.profile.layers)).all()
             or not words.apply(lambda col: col.between(0, upper_grade)
                                & (col % 1 == 0)).all().all()):
         raise ValueError("Codebook must contain distinct, valid integer grade words")
-    if ctx.profile.implementation == "prism30" and pure_slots.any():
-        raise ValueError("PRISM30 has no pure-layer codeword")
+    if not spec.pure and pure_slots.any():
+        raise ValueError(f"PRISM{spec.slots} has no pure-layer codeword")
+    if spec.pure and (len(color_words) != spec.grid_size
+                      or words.loc[pure_slots, layer].tolist() != [spec.layers - 1]):
+        raise ValueError(f"PRISM{spec.slots} requires exactly one valid pure-layer word")
+    if ctx.review and spec.pure and not pure_slots.iloc[-1]:
+        raise ValueError("Review expects the pure-layer slot last")
     return codebook
+
+
+def check_production_order(ctx):
+    """The historical PR31 and PR46 fitters have a fixed physical label order."""
+    book = load_codebook(ctx)
+    expected = DESIGNS[ctx.profile.slots].words()
+    if not np.array_equal(book[list(FIELDS[1:])].to_numpy(), expected):
+        raise ValueError("Codebook differs from the fixed production slot order")
 
 
 def gmm(ctx):
@@ -39,8 +57,6 @@ def gmm(ctx):
     layer = ctx.profile.layer_axis
     axes = list(ctx.profile.color_axes)
     pure_slots = codebook[axes].sum(axis=1) == 0
-    words = codebook[list(PRISM_CHANNELS)]
-    color_words = words.loc[~pure_slots]
     roles = {channel: "layer" if channel == layer else "color" for channel in PRISM_CHANNELS}
     intensity = read_intensity_csv(ctx.read_dir / "intensity.csv")
     require_prism_channels(intensity.columns)
@@ -48,8 +64,6 @@ def gmm(ctx):
     codebook_figures.input_figures(intensity, figures)
     pure = intensity.iloc[:0].copy()
     if ctx.profile.implementation == "prism64":
-        if len(color_words) != 63 or words.loc[pure_slots, layer].tolist() != [2]:
-            raise ValueError("PRISM64 needs the 63 distinct grade words and one pure-layer word")
         calibration = ctx.acquisition.get("calibration", {})
         matrix = np.asarray(calibration.get("unmixing"), dtype=float)
         minimum = float(calibration.get("pure_layer_min", np.nan))

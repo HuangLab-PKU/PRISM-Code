@@ -1,10 +1,13 @@
-import itertools
+"""Shared display helpers and the PRISM46 production slot identities."""
+
+from prism.codebooks import DESIGNS, ORDER, colour_grid
+
 GLAYER = 3
 COLOR_GRADE = 5
 PURE_G_PROBE = 46
-PROBE_GRADES: dict[int, tuple[int, int, int, int]] = {1: (4, 0, 0, 0), 2: (3, 1, 0, 0), 3: (2, 2, 0, 0), 4: (1, 3, 0, 0), 5: (0, 4, 0, 0), 6: (0, 3, 0, 1), 7: (0, 2, 0, 2), 8: (0, 1, 0, 3), 9: (0, 0, 0, 4), 10: (1, 0, 0, 3), 11: (2, 0, 0, 2), 12: (3, 0, 0, 1), 13: (2, 1, 0, 1), 14: (1, 2, 0, 1), 15: (1, 1, 0, 2), 16: (4, 0, 1, 0), 17: (3, 1, 1, 0), 18: (2, 2, 1, 0), 19: (1, 3, 1, 0), 20: (0, 4, 1, 0), 21: (0, 3, 1, 1), 22: (0, 2, 1, 2), 23: (0, 1, 1, 3), 24: (0, 0, 1, 4), 25: (1, 0, 1, 3), 26: (2, 0, 1, 2), 27: (3, 0, 1, 1), 28: (2, 1, 1, 1), 29: (1, 2, 1, 1), 30: (1, 1, 1, 2), 31: (4, 0, 2, 0), 32: (3, 1, 2, 0), 33: (2, 2, 2, 0), 34: (1, 3, 2, 0), 35: (0, 4, 2, 0), 36: (0, 3, 2, 1), 37: (0, 2, 2, 2), 38: (0, 1, 2, 3), 39: (0, 0, 2, 4), 40: (1, 0, 2, 3), 41: (2, 0, 2, 2), 42: (3, 0, 2, 1), 43: (2, 1, 2, 1), 44: (1, 2, 2, 1), 45: (1, 1, 2, 2), 46: (0, 0, 2, 0)}
-_RELABEL = {1: 1, 2: 6, 3: 10, 4: 13, 5: 15, 6: 14, 7: 12, 8: 9, 9: 5, 10: 4, 11: 3, 12: 2, 13: 7, 14: 11, 15: 8}
+PROBE_GRADES = dict(enumerate(DESIGNS[46].words(), 1))
 UNPRINTED = '-'
+
 
 def code_tag(probe_no: int) -> str:
     """``26`` -> ``'PR26'``.
@@ -20,7 +23,7 @@ def reorder_indices() -> list[int]:
     Returns:
         Index list ``perm`` such that grid slot ``perm[i]`` is component ``i``.
     """
-    return [_RELABEL[k] - 1 for k in sorted(_RELABEL)]
+    return [i - 1 for i in ORDER[COLOR_GRADE - 1]]
 
 def grades_by_slot(color_grade: int=COLOR_GRADE) -> list[tuple[int, int, int]]:
     """(Ye, B, R) grade triples in GMM label order, one per colour-grid slot.
@@ -31,8 +34,7 @@ def grades_by_slot(color_grade: int=COLOR_GRADE) -> list[tuple[int, int, int]]:
     Returns:
         One ``(ye, b, r)`` triple per component; index i == label offset i.
     """
-    grid = [c for c in itertools.product(range(color_grade), repeat=3) if sum(c) == color_grade - 1]
-    return [grid[j] for j in reorder_indices()]
+    return colour_grid(color_grade - 1)
 
 def build_label_to_probe(glayer: int=GLAYER, color_grade: int=COLOR_GRADE) -> dict[int, int]:
     """Resolve every GMM label to the probe number sharing its colour grades.

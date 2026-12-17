@@ -11,6 +11,7 @@ import yaml
 
 from .acquisition import load_acquisition_profile
 from .review import contract
+from .codebooks import DESIGNS
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,8 @@ class Profile:
 DEFAULT_PROFILE = contract.PROFILE
 
 PROFILES = {
-    contract.PROFILE: Profile(30, 2, "prism30", "prism30_raw_identity_v1"),
+    **{spec.review_profile: Profile(size, spec.layers, f"prism{size}", spec.calibration_id)
+       for size, spec in DESIGNS.items()},
     "prism30_codebook_v1": Profile(30, 2, "prism30", "prism30_raw_identity_v1"),
     "prism31_legacy_v1": Profile(31, 2, "prism31", "prism31_legacy_optics_v1"),
     "prism46_v1": Profile(46, 3, "prism46", "prism46_exp20_optics_v1"),
@@ -66,7 +68,7 @@ class RunContext:
 
     @property
     def review(self):
-        return self.config["profile"] == contract.PROFILE
+        return self.config["profile"] == DESIGNS[self.profile.slots].review_profile
 
     @property
     def channel_manifest(self):
@@ -109,6 +111,10 @@ def load_context(config_path):
     acquisition_path = None
     acquisition = None
     acquisition_hash = None
+    spec = DESIGNS[profile.slots]
+    review = config["profile"] == spec.review_profile
+    if review and spec.pure and config["schema"] != "prism_run_v2":
+        raise ValueError("Pure-layer review requires a v2 acquisition calibration")
     if profile.implementation == "prism64" and config["schema"] != "prism_run_v2":
         raise ValueError("PRISM64 requires an explicit acquisition and calibration profile")
     if config["schema"] == "prism_run_v2":
@@ -151,12 +157,15 @@ def load_context(config_path):
     options = config.get("calling")
     if options is None:
         options = {}
-    if config["profile"] == contract.PROFILE:
-        contract.check_config(config)
+    if review:
+        contract.check_config(config, profile.layers)
+        if spec.pure:
+            from .review.geometry import pure_calibration
+            pure_calibration(acquisition, spec)
         if any(gene.casefold() == "other" for gene in table.gene):
             raise ValueError("Other is reserved for unassigned spots")
     elif "mode" in config or "template" in config:
-        raise ValueError("mode and template require prism30_review_v1")
+        raise ValueError("mode and template require prism30_review_v1 or another review profile")
     else:
         allowed = set() if profile.implementation in {"prism30", "prism64"} else {
             "sg", "pure_g_ratio", "confidence_threshold", "bin_px",
