@@ -1,11 +1,11 @@
-# Auto-generated temporary config for full covariance test
+# Generic classifier preset for full covariance test
 config_modules:
   - gene_calling_base.yaml
   - gene_calling_gmm.yaml
 
 overrides:
+  codebook:
+    path: ../codebooks/prism30.csv
   classification:
     gmm:
       covariance_type: full
-
-

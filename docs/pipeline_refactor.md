@@ -1,3 +1,5 @@
+**English** · [简体中文](pipeline_refactor.zh-CN.md)   |   [Documentation](README.md)
+
 # PRISM pipeline consolidation
 
 Target: retain exp20 PRISM46 numerical behaviour and make one supported route from stitched images or imported raw spots through calling and QC. Preserve the pinned NBT release and existing run receipts.

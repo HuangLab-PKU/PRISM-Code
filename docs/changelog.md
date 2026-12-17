@@ -1,3 +1,5 @@
+**English** · [简体中文](changelog.zh-CN.md)   |   [Documentation](README.md)
+
 # Changelog
 
 This document records all notable changes to the PRISM project.
@@ -6,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### PRISM30 and bilingual documentation
+
+- Default to PRISM30 when the run profile is omitted. Require an explicit codebook and retain all named profiles.
+- Add an [image walkthrough](walkthrough.md) and pair English and Simplified Chinese guides.
+- Generate and verify codebook diagnostics by default. Use the original revision to resume historical receipts.
+- Move the generic classifier modules and covariance presets into `configs/generic/`. The generic entry point remains `configs/gene_calling.yaml`.
 
 ### Manual review and navigation
 

@@ -1,10 +1,12 @@
+**English** · [简体中文](README.zh-CN.md)   |   [Documentation](docs/README.md)
+
 # PRISM Code
 
 PRISM identifies RNA molecules from colour and intensity measurements in a single imaging round. This repository starts with stitched images or raw per-spot intensities and produces spot assignments, diagnostic plots and quality reports. DAPI segmentation is a separate step.
 
 [Paper in Nature Biotechnology](https://doi.org/10.1038/s41587-025-02883-7) · [Preprint](https://doi.org/10.1101/2024.06.29.601330) · [Documentation](docs/README.md) · [Changelog](docs/changelog.md)
 
-## Try PRISM46
+## Try PRISM30
 
 Use Python 3.10+ in a dedicated environment. This synthetic example runs without microscopy data or a GPU.
 
@@ -12,11 +14,13 @@ Use Python 3.10+ in a dedicated environment. This synthetic example runs without
 git clone https://github.com/HuangLab-PKU/PRISM-Code
 cd PRISM-Code
 python -m pip install -e .
-python -m examples.prism46_demo prism_demo
-python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO --audit
+python -m examples.prism30_demo prism_demo
+python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 ```
 
-Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validation.json` and the six layer plots in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
+Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validation.json` and 13 diagnostic plots including four gate images in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
+
+[Follow the image-to-manual walkthrough](docs/walkthrough.md) to test detection, gating, mask replay and segmentation.
 
 ## Choose a starting point
 
@@ -32,7 +36,7 @@ Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validat
 
 - **Run and review** — [configured runs](docs/run-pipeline.md), [browser GUI and mask import](docs/manual_gating.md), [output files](docs/output_layout.md).
 - **Adapt a run** — [configuration files](configs/), [individual stages](scripts/README.md) and [notebook guide](notebooks/README.md).
-- **Develop** — [Python package](prism/), [synthetic example](examples/prism46_demo.py) and [tests](tests/).
+- **Develop** — [Python package](prism/), [synthetic example](examples/prism30_demo.py) and [tests](tests/).
 - **Revisit older workflows** — [archived scripts and replacements](archive/README.md). Package-level `legacy/` modules remain available for existing imports.
 
 ## Data Sources

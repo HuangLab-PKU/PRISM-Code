@@ -1,8 +1,12 @@
+**English** · [简体中文](README.zh-CN.md)
+
 # PRISM documentation
 
 ## Start here
 
-- [Quick start](quick-start.md) runs PRISM46 on synthetic raw intensities and lists the expected outputs.
+[Stitched images to manual calls](walkthrough.md) walks through detection, QC, browser review, offline replay and segmentation.
+
+- [Quick start](quick-start.md) runs PRISM30 on synthetic raw intensities and lists the expected outputs.
 - [Installation](installation.md) lists the optional dependencies for each input and backend.
 - [Run PRISM](run-pipeline.md) covers profile choice, panel format, raw table import, stitched images and resume.
 

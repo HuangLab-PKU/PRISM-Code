@@ -1,3 +1,5 @@
+**English** · [简体中文](installation.zh-CN.md)   |   [Documentation](README.md)
+
 # Installation
 
 ## 1. Install the package

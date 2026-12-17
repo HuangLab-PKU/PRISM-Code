@@ -3,8 +3,8 @@
 
 # Configuration modules to load
 config_modules:
-  - gene_calling_base.yaml
-  - gene_calling_gmm.yaml
+  - generic/gene_calling_base.yaml
+  - generic/gene_calling_gmm.yaml
 
 # Override specific parameters if needed
 overrides:

@@ -8,7 +8,7 @@ import yaml
 from prism.channels import PRISM_CHANNELS, read_intensity_csv, require_prism_channels
 from prism.gene_calling.layer_figures import export_manual_gate_layers
 from prism.gene_calling.methods.codebook_gmm_method import CodebookGMMMethod
-from prism.qc import generate_gene_calling_qc
+from prism.qc import codebook_figures, generate_gene_calling_qc
 
 
 def gmm(ctx):
@@ -32,6 +32,8 @@ def gmm(ctx):
             or not words.apply(lambda col: col.between(0, upper_grade)
                                & (col % 1 == 0)).all().all()):
         raise ValueError("Codebook must contain distinct, valid integer grade words")
+    figures = ctx.read_dir / "figures"
+    codebook_figures.input_figures(intensity, figures)
     pure = intensity.iloc[:0].copy()
     if ctx.profile.implementation == "prism64":
         if len(color_words) != 63 or words.loc[pure_slots, layer].tolist() != [2]:
@@ -88,6 +90,7 @@ def gmm(ctx):
     )
     if len(pure):
         labels_table = pd.concat([labels_table, pure], ignore_index=True)
+    codebook_figures.fit_figures(labels_table, ctx.profile.layers, figures)
     labels_table.to_csv(ctx.work_dir / "intensity_labeled.csv", index=False)
 
 
@@ -117,6 +120,7 @@ def annotate(ctx):
     (ctx.read_dir / "calling_summary.yaml").write_text(
         yaml.safe_dump(summary), encoding="utf-8",
     )
+    codebook_figures.panel_figures(mapping, ctx.panel, ctx.read_dir / "figures")
     generate_gene_calling_qc(
         mapping, ctx.read_dir, ctx.run_id, detected_spots=len(positions),
         features=list(ctx.panel.values()),

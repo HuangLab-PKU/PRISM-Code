@@ -1,3 +1,5 @@
+**English** · [简体中文](README.zh-CN.md)   |   [Documentation](../docs/README.md)
+
 # Notebook guide
 
 For a runnable example with generated data, start with [PRISM46](../docs/quick-start.md). These notebooks capture individual analyses and may assume local paths, older table schemas or additional packages.

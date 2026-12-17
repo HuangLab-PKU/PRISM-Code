@@ -1,30 +1,34 @@
+**English** · [简体中文](quick-start.zh-CN.md)   |   [Documentation](README.md)
+
 # Quick start
 
 Start in the PRISM-Code checkout with Python 3.10 or newer. The [installation guide](installation.md) covers optional detectors, mosaic formats and segmentation.
 
 ## Run a synthetic example
 
-This [generator](../examples/prism46_demo.py) creates two raw tables, a 46-slot panel, an acquisition profile and a run configuration. No image download, GPU, detector weights or private package is required for this example.
+This [generator](../examples/prism30_demo.py) creates two raw tables, a 30-slot panel, an acquisition profile, a copy of the PRISM30 codebook and a run configuration. No image download, GPU, detector weights or private package is required for this example.
 
 ```bash
 python -m pip install -e .
-python -m examples.prism46_demo prism_demo
-python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO --audit
+python -m examples.prism30_demo prism_demo
+python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO
 ```
 
-The generator requires a **new** directory. To repeat the example from scratch, change `prism_demo` in both commands. The synthetic controls deliberately contain signal. Use this example to check file handling and plotting only.
+The generator requires a **new** directory. To repeat the example from scratch, change `prism_demo` in both commands. Each of the 30 synthetic targets contributes 200 points. Use this example to check file handling and plotting only.
 
 Look under `prism_demo/DEMO_processed/`.
 
 | Check | Expected result |
 | --- | --- |
-| `readout/validation.json` | 21,400 input spots, 43 printed slots and technical acceptance pending visual review |
+| `readout/validation.json` | 6,000 input spots, 30 printed slots and the diagnostic figure list |
 | `readout/mapping_gmm.csv` | One row per called spot. Join to positions by `index`, since filtering changes the row count. |
-| `readout/figures/` | Six 800 × 700 plots, `1-layer1.png` through `2-layer3.png` |
+| `readout/figures/` | 13 PNGs including four 800 × 700 plots, `1-layer1.png` through `2-layer2.png` |
 | `readout/readout_qc.png` and `readout/gene_calling_qc.png` | [QC reports](qc.md) with matching JSON files |
-| `logs/prism46/gene_counts.csv` | Counts for all 46 slots, including unprinted controls |
+| `logs/prism30/gene_counts.csv` | Counts for all 30 slots |
 
 To review the colour space, run `python -m prism.gating --config prism_demo/run.yaml serve --port 8765` and follow the [manual gating guide](manual_gating.md). Manual assignments are separate from the automatic mapping.
+
+For an end-to-end example including detection, gate downloads and DAPI segmentation, follow the [image walkthrough](walkthrough.md).
 
 ## Use your own data
 

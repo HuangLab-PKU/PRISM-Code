@@ -1,3 +1,5 @@
+**English** · [简体中文](detailed-usage.zh-CN.md)   |   [Documentation](README.md)
+
 # Detailed Usage Guide
 
 This guide walks through the full PRISM **post-stitching** workflow. PRISM starts from stitched images; the upstream raw-image → stitched-image steps live in the companion `spatial_img_core` package (**not yet public** — request access at **huanglab111@gmail.com**).
@@ -81,14 +83,14 @@ python scripts/segment_dapi.py EXAMPLE --base-dir /path/to/processed
 Options: `--base-dir`, `--nucleus-image` (default `cyc_1_DAPI.tif`), `--method` (`watershed` / `stardist` / `auto`), `--dimension` (`2d` / `3d` / `auto`).
 
 **Outputs** (under `<RUN_ID>_processed/segmented/`):
-- `dapi_centroids.csv`: nucleus centroids (`Y`, `X`; `Z` for 3D)
+- `*_centroids.csv`: nucleus centroids (`Y`, `X`; `Z` for 3D)
 - a label image `*_labels.tif`
 
 > 3D segmentation uses a trained StarDist network and needs the StarDist environment — see [StarDist](https://github.com/stardist/stardist) and the [Installation Guide](installation.md).
 
 ## 6. Cell-by-Gene Matrix & Cell Typing
 
-The expression matrix assigns each RNA spot (`mapping_gmm.csv` for GMM runs) to its nearest nucleus (`dapi_centroids.csv`). This step, together with cell typing and downstream spatial analysis, is done in `notebooks/cell_typing_and_analysis.ipynb` (and `notebooks/co-expression_analysis.ipynb` for co-expression). If you have a better assignment strategy for your data, you can substitute it here.
+The expression matrix assigns each RNA spot (`mapping_gmm.csv` for GMM runs) to its nearest nucleus (`*_centroids.csv`). This step, together with cell typing and downstream spatial analysis, is done in `notebooks/cell_typing_and_analysis.ipynb` (and `notebooks/co-expression_analysis.ipynb` for co-expression). If you have a better assignment strategy for your data, you can substitute it here.
 
 ## Additional Resources
 

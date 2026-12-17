@@ -1,0 +1,56 @@
+[English](run-pipeline.md) · **简体中文**   |   [文档首页](README.zh-CN.md)
+
+# 运行 PRISM
+
+在仓库根目录运行 `python -m prism.pipeline --config run.yaml`。示例和未填写 `profile` 的配置默认选择 PRISM30。建议将方案明确写进可复现的配置。程序不会根据文件名推断 panel。
+
+| profile | 设计与用途 | calibration_id |
+| --- | --- | --- |
+| `prism30_codebook_v1` | 默认，两层各 15 个颜色码，使用显式码本 | `prism30_raw_identity_v1` |
+| `prism31_legacy_v1` | 30 个颜色码和独立纯层槽位 | `prism31_legacy_optics_v1` |
+| `prism46_v1` | 45 个颜色码和独立纯层槽位 | `prism46_exp20_optics_v1` |
+| `prism64_codebook_v1` | 3 × 21 个颜色码和独立纯层槽位，要求实测校准 | `prism64_run_calibrated_v1` |
+| `vis31_5bit_single_acquisition_v1` | 单次采集的五通道二进制读出，使用 PoSTcode | 独立 VIS 配置 |
+
+PRISM64 有合成测试，仍需按真实采集条件验证。VIS 从已保存的五通道点表开始，使用独立的数值配置。
+
+## 导入原始强度表
+
+下面的文件名和列名仅作示例。相对路径以 `run.yaml` 所在目录为基准。请先复制[PRISM30 码本](../configs/codebooks/prism30.csv)到该目录并核对实际设计。
+
+```yaml
+schema: prism_run_v2
+profile: prism30_codebook_v1
+run_id: EXAMPLE
+base_dir: ./replay
+panel: panel.csv
+codebook: prism30.csv
+acquisition_profile: instrument_channels.yaml
+readout_import:
+  intensity: original/intensity.csv
+  positions: original/position.csv
+  intensity_state: raw
+  index_column: index
+  channels:
+    chn01: r01_ex586
+    chn02: r01_ex485
+    chn03: r01_ex628
+    chn04: r01_ex531
+```
+
+- `channels` 左侧为标准通道，右侧为原始列名。只有采集映射确实相符时才能照用。原表已经含 `Y` 和 `X` 时可省略 `positions`。两张表必须有完全同序、唯一的整数 ID。无名索引可声明为 `index_column: 'Unnamed: 0'`。
+- `panel.csv` 必须恰好包含 `probe,gene,class` 三列，每个槽位一行。类别为 `RNA`、`protein` 或 `unprinted`。未打印槽位用 `-` 占位。码本使用 `PRISM_01` 起的顺序编号和四列标准通道等级，实际基因名称写在 panel 中。
+- [采集配置](acquisition-profile.zh-CN.md)必须与方案匹配。PRISM30 和 PRISM64 都要求码本，不能使用 PRISM31/46 的 `calling` 调参项。使用新的 `base_dir` 保留原结果。
+
+## 从拼接图像开始
+
+1. 将[拼接结果](data-architecture.zh-CN.md)放到 `BASE/EXAMPLE_processed/stitched/`。读取 OME 并使用 Spotiflow 时安装 `python -m pip install -e ".[mosaic,spotiflow]"`，确认设备与模型可用。
+2. 将 [readout.yaml](../configs/readout.yaml) 复制到 `run.yaml` 旁。两个配置填写相同的绝对 `base_dir`。把整个 `readout_import` 替换为 `readout_config_dir: .`，保留 panel、码本和采集配置。
+3. 核对每个文件对应的 `chnNN` 及 `detection_snr`。在采集配置中声明所有输出通道。复现旧结果时保留检测器、模型和阈值。阈值留空会使用模型默认值。
+4. 运行页首命令即可完成检测和分类。不要预先在同一目录单独运行读出脚本。
+
+## 恢复与核对
+
+`--stage readout` 只做检测或导入。该阶段通过后可用 `--stage calling` 接续。`--resume` 要求代码、配置、输入和产物与记录一致。`--audit` 会增加全表回读与来源比对。历史结果建议用原版本恢复，或把原始点表导入新目录。不要重用旧检查点或将已转换的强度当作原始输入。
+
+可选的 `publish_density: true` 需要 spatial-cells 和拼接图像。另见[目录](output_layout.zh-CN.md)、[质控](qc.zh-CN.md)和[手圈](manual_gating.zh-CN.md)。

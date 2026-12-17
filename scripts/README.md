@@ -1,3 +1,5 @@
+**English** · [简体中文](README.zh-CN.md)   |   [Documentation](../docs/README.md)
+
 # Stage commands
 
 For a new run, use [the configured driver](../docs/run-pipeline.md). It performs detection or import, calling and QC. The scripts here expose individual tasks.

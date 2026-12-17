@@ -1,3 +1,5 @@
+**English** · [简体中文](manual_gating.zh-CN.md)   |   [Documentation](README.md)
+
 # Manual colour-space gating
 
 Manual review is an optional tool for a prepared GMM colour space. The automatic
@@ -46,7 +48,7 @@ When an automatic mapping is available, select **Trim existing calls** to
 restrict the touched targets to their matching spots, or **Relabel selected
 spots** to replace assignments inside the polygons. Other automatic calls remain
 in the result. **Gated spots only** exports manual selections by themselves.
-Only human-selected calls have a blank probability. Applying a review downloads
+Human-selected calls have a blank probability. Direct pure-layer calls may also lack a posterior. Applying a review downloads
 a ZIP with a separate mapping, the gate document and a provenance receipt. It
 writes no results to the source run.
 
@@ -56,7 +58,7 @@ writes no results to the source run.
 python -m prism.gating --config run.yaml export --directory gate_review
 ```
 
-Open `gate_review/index.html`. Pick a view, layer and target, then click or tap around the cluster. Close each polygon and download the gate document.
+Open `gate_review/index.html`. If local files are blocked, run `python -m http.server 8766 --bind 127.0.0.1 --directory gate_review` and visit http://127.0.0.1:8766/. Pick a view, layer and target, then click or tap around the cluster. Close each polygon and download the gate document.
 
 ```bash
 python -m prism.gating --config run.yaml apply --gates prism_gates.json --output mapping_manual.csv

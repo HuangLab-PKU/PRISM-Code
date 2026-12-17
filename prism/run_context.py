@@ -22,6 +22,8 @@ class Profile:
     layer_axis: str = "chn04"
 
 
+DEFAULT_PROFILE = "prism30_codebook_v1"
+
 PROFILES = {
     "prism30_codebook_v1": Profile(30, 2, "prism30", "prism30_raw_identity_v1"),
     "prism31_legacy_v1": Profile(31, 2, "prism31", "prism31_legacy_optics_v1"),
@@ -95,7 +97,7 @@ def load_context(config_path):
     config = yaml.safe_load(config_bytes.decode("utf-8-sig"))
     if not isinstance(config, dict) or config.get("schema") not in {"prism_run_v1", "prism_run_v2"}:
         raise ValueError("Expected schema prism_run_v1 or prism_run_v2")
-    profile = PROFILES.get(config.get("profile"))
+    profile = PROFILES.get(config.setdefault("profile", DEFAULT_PROFILE))
     if profile is None:
         raise ValueError(f"Declare a supported profile: {', '.join(PROFILES)}")
     acquisition_path = None

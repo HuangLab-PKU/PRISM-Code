@@ -1,3 +1,5 @@
+**English** · [简体中文](data-architecture.zh-CN.md)   |   [Documentation](README.md)
+
 # Data Architecture
 
 ## Overview
@@ -100,7 +102,7 @@ Contains spot-detection, intensity, and gene-calling results:
 
 #### Segmented Directory
 Contains cell-segmentation results:
-- `dapi_centroids.csv`: nucleus centroids (`Y`, `X`; `Z` for 3D) — from `segment_dapi.py`
+- `*_centroids.csv`: nucleus centroids (`Y`, `X`; `Z` for 3D) — from `segment_dapi.py`
 - `*_labels.tif`: nucleus label image — from `segment_dapi.py`
 
 The cell-by-gene **expression matrix** (assigning RNA spots to nearest nuclei) is built downstream in `notebooks/cell_typing_and_analysis.ipynb`, not by `segment_dapi.py`.
@@ -150,8 +152,8 @@ visual_dir = src_dir / 'visualization'      # figures
 1. **Raw Images → `stitched/`** — handled upstream by `spatial_img_core` (companion package, not yet public): focal stacking → illumination correction → resize → registration → stitching.
 2. **Stitched Images → `readout/position.csv` + `intensity.csv`** — `python -m prism.pipeline --config run.yaml --stage readout`.
 3. **`intensity.csv` → `readout/mapping_gmm.csv`** — `python -m prism.pipeline --config run.yaml --stage calling`.
-4. **DAPI → `segmented/dapi_centroids.csv`** — `scripts/segment_dapi.py`.
-5. **`mapping_gmm.csv` + `dapi_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
+4. **DAPI → `segmented/*_centroids.csv`** — `scripts/segment_dapi.py`.
+5. **`mapping_gmm.csv` + `*_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
 
 ### File Dependencies
 - Spot detection requires stitched images

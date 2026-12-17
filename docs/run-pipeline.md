@@ -1,3 +1,5 @@
+**English** · [简体中文](run-pipeline.zh-CN.md)   |   [Documentation](README.md)
+
 # Run PRISM
 
 Use one command from the repository root after installing the package.
@@ -20,12 +22,15 @@ The PRISM64 profile validates the 21 × 3 + 1 design and requires run-specific c
 
 ## Import saved raw intensities
 
+Omitting `profile` selects PRISM30. Keep it explicit for reproducibility. Copy the [30-slot codebook](../configs/codebooks/prism30.csv) beside the YAML after confirming the design. PRISM30 and PRISM64 do not accept PRISM31/46 calling overrides.
+
 ```yaml
 schema: prism_run_v2
-profile: prism46_v1
+profile: prism30_codebook_v1
 run_id: EXAMPLE
 base_dir: ./replay
 panel: panel.csv
+codebook: prism30.csv
 acquisition_profile: instrument_channels.yaml
 readout_import:
   intensity: original/intensity.csv
@@ -37,8 +42,6 @@ readout_import:
     chn02: r01_ex485
     chn03: r01_ex628
     chn04: r01_ex531
-calling:
-  confidence_threshold: 0.8
 ```
 
 The mapping is canonical name to original column. This mapping applies to the example's acquisition only. For a combined table with `Y` and `X`, omit `positions`. If it has an unlabeled pandas index, declare `index_column: 'Unnamed: 0'`. Separate position tables must provide exactly the matching unique integer spot IDs in row order. Use original readout intensities for import. Transformed and deduplicated archives may need separate recovery.
@@ -48,7 +51,7 @@ Panels are `probe,gene,class` CSVs with exactly one row per slot. Valid classes 
 ## Start from stitched images
 
 1. Place the [stitched input](data-architecture.md) in `BASE/EXAMPLE_processed/stitched/`. For Spotiflow on an OME mosaic install `python -m pip install -e ".[mosaic,spotiflow]"` and verify the GPU and model before processing.
-2. Put a copy of [readout.yaml](../configs/readout.yaml) next to `run.yaml`. Use the same absolute `base_dir` in both files. In `run.yaml` replace the entire `readout_import` block with `readout_config_dir: .`. Keep the panel and acquisition profile.
+2. Put a copy of [readout.yaml](../configs/readout.yaml) next to `run.yaml`. Use the same absolute `base_dir` in both files. In `run.yaml` replace the entire `readout_import` block with `readout_config_dir: .`. Keep the panel, codebook and acquisition profile.
 3. Match image filenames to `chn01` through `chn04` using the actual optics. Update channel-keyed settings such as `detection_snr` too. Declare every emitted channel in the acquisition profile. Preserve the original detector, model and threshold for a replay. A null probability threshold uses the detector default.
 4. Run the full command at the top of this page. The driver performs detection once. Do not run the standalone readout script first.
 

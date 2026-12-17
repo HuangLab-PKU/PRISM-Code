@@ -1,3 +1,5 @@
+**English** · [简体中文](output_layout.zh-CN.md)   |   [Documentation](README.md)
+
 # Processed run output layout
 
 New runs keep scientific products and resumable execution evidence separate:
@@ -14,5 +16,7 @@ Use the producing revision to resume a legacy numerical checkpoint. For a new
 run with the canonical schema, import the old raw readout into a fresh output
 directory. Preserve source data and receipt hashes. Explicit caller-selected
 custom outputs remain caller-owned.
+
+PRISM30 writes stage records and counts to `logs/prism30/` and labelled spots to `archive/prism30_intermediates/`. Keep that table for manual review.
 
 PR31 and PR46 use `logs/prism31/` and `logs/prism46/` for stage records and gene counts, with fitting tables under `archive/prism31_intermediates/` and `archive/prism46_intermediates/`. VIS count summaries and locks use `logs/vis/`. PR46 emits `mapping_gmm.csv`; legacy `spots_called.csv` is a read compatibility path only.

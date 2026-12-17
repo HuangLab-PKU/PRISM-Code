@@ -1,3 +1,5 @@
+**English** · [简体中文](README.zh-CN.md)   |   [Documentation](../docs/README.md)
+
 # Historical scripts
 
 The twelve files formerly under `scripts/legacy/` are preserved byte for byte in [scripts](scripts/). They depend on historical layouts and some import modules that are no longer shipped. [HISTORY.md](scripts/HISTORY.md) describes those old versions.

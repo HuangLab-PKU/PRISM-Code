@@ -24,7 +24,7 @@ def test_readout_channel_names_match_gene_calling_channel_keys():
     from prism.readout.channels import resolve_channels
 
     readout = _load("readout.yaml")
-    gene_calling = _load("gene_calling_base.yaml")
+    gene_calling = _load("generic/gene_calling_base.yaml")
 
     readout_columns = [name for _, name in resolve_channels(readout)]
     correction_keys = list(gene_calling["channel_correction"]["channels"].keys())
@@ -47,7 +47,7 @@ def test_detection_snr_keys_match_channel_names():
 
 
 def test_transform_matrix_is_square_and_matches_channel_count():
-    gene_calling = _load("gene_calling_base.yaml")
+    gene_calling = _load("generic/gene_calling_base.yaml")
     correction = gene_calling["channel_correction"]
 
     n = len(correction["channels"])
@@ -58,7 +58,7 @@ def test_transform_matrix_is_square_and_matches_channel_count():
 
 
 @pytest.mark.parametrize(
-    "name", ["gene_calling.yaml", "gene_calling_full.yaml", "gene_calling_spherical.yaml"]
+    "name", ["gene_calling.yaml", "generic/gene_calling_full.yaml", "generic/gene_calling_spherical.yaml"]
 )
 def test_entrypoint_configs_declare_a_classification_method(name):
     """Every config meant to be passed to the pipeline must resolve a method."""
@@ -70,3 +70,4 @@ def test_entrypoint_configs_declare_a_classification_method(name):
     config = load_gene_calling_config(CONFIG_DIR / name)
 
     assert validate_gene_calling_config(config) == []
+    assert ((CONFIG_DIR / name).parent / config["codebook"]["path"]).is_file()

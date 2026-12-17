@@ -1,3 +1,5 @@
+**English** · [简体中文](acquisition-profile.zh-CN.md)   |   [Documentation](README.md)
+
 # Acquisition profiles and channel identity
 
 Use `chnNN` as the channel identity within a run. This identifier keys a record with the fluorophore, instrument, light source, optical train, detector and optional display colour. The PRISM design declares an ordered list of colour axes and a layer axis. The first three axes of the current PRISM designs form the triangle after division by their intensity sum. The layer axis uses the same denominator. The order matters for projection, codebook and gates. Numerical calibration also binds directional channel corrections.
@@ -13,7 +15,7 @@ instrument:
   model: replace_with_measured_setup
   detector: replace_with_detector
 optical_setup: recorded_filter_set_revision
-calibration_id: prism46_exp20_optics_v1
+calibration_id: prism30_raw_identity_v1
 channels:
   chn01:
     fluorophore: replace_with_fluorophore

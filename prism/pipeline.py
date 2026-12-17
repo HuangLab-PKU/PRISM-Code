@@ -31,14 +31,31 @@ COMMON_OUTPUTS = {
 }
 
 
+def diagnostic_figures(ctx, stage):
+    """Bind each diagnostic to its producer, including profiles with no preprocess."""
+    codebook = ctx.profile.implementation in {"prism30", "prism64"}
+    stems = []
+    if stage == ("gmm" if codebook else "preprocess"):
+        stems.extend(("hist_raw", "hist_intensity", "hist_chn", "hist_chn_layer",
+                      "ColorSpace_3view"))
+        if ctx.profile.implementation == "prism46":
+            stems.append("hist_pure_g")
+    if stage == "gmm":
+        stems.extend(("ColorSpace_GMM", "ColorSpace_GMM_confident"))
+    if stage == "annotate":
+        stems.extend(("gene_distribution", "spatial_genes"))
+    return tuple(f"figures/{name}.png" for name in stems)
+
+
 def outputs_for(ctx, stage):
     if stage == 'gmm':
         return ('intensity_labeled.csv', 'figures/layer_figures.yaml',
+                *diagnostic_figures(ctx, stage),
                 *(f'figures/{row}-layer{k}.png' for row in (1, 2)
                   for k in range(1, ctx.profile.layers + 1)))
     if stage == 'readout' and ctx.config['schema'] == 'prism_run_v2':
         return (*COMMON_OUTPUTS[stage], 'channel_manifest.json')
-    return COMMON_OUTPUTS[stage]
+    return COMMON_OUTPUTS[stage] + diagnostic_figures(ctx, stage)
 
 
 INTERMEDIATE = ('params.yaml', 'intensity_preprocessed.csv', 'intensity_labeled.csv', 'intensity_G.csv')
@@ -146,6 +163,18 @@ def validate(ctx, audit=False):
              ((meta['XRANGE'], WIDTH_PX), (meta['YRANGE'], HEIGHT_PX))]
     if not np.isfinite(meta['px_size']) or meta['px_size'] <= 0 or not np.allclose(scale, meta['px_size']):
         raise ValueError('Manual-gate coordinate mapping differs')
+    checked = []
+    for stage in stages_for(ctx):
+        for name in outputs_for(ctx, stage):
+            if not name.startswith("figures/") or not name.endswith(".png"):
+                continue
+            with Image.open(ctx.read_dir / name) as image:
+                if image.format != "PNG":
+                    raise ValueError(f"Expected a PNG diagnostic: {name}")
+                if "-layer" in name and image.size != (WIDTH_PX, HEIGHT_PX):
+                    raise ValueError("Manual-gate image dimensions differ")
+                image.verify()
+            checked.append(name)
     if not audit:
         # Normal execution already builds these outputs from matched in-memory data.
         # Check only small handoff metadata; do not read millions of rows back again.
@@ -155,13 +184,9 @@ def validate(ctx, audit=False):
             raise ValueError('Output summary and configured panel differ')
         if sum(v['n_spots'] for v in summary['per_probe'].values()) != summary['n_calls_total']:
             raise ValueError('Output summary count conservation failed')
-        for row in (1, 2):
-            for k in range(1, ctx.profile.layers + 1):
-                if not (ctx.read_dir / f'figures/{row}-layer{k}.png').is_file():
-                    raise FileNotFoundError('Missing manual-gate image')
         save(ctx.read_dir / 'validation.json', {
             'status': 'ROUTINE_OUTPUT_CHECKS_PASSED', 'run_id': ctx.run_id,
-            'validation_mode': 'routine', 'tables_reread': False,
+            'validation_mode': 'routine', 'tables_reread': False, 'figures': checked,
             'detected_spots': summary['n_detected'], 'called_spots': summary['n_calls_total'],
             'printed_slots': printed, 'manual_gate_size': [800, 700],
             'unprinted_probes_all': [p for p,c in ctx.classes.items() if c == 'unprinted'],
@@ -191,11 +216,6 @@ def validate(ctx, audit=False):
         subset = calls[calls.probe == probe]
         if not (subset.gene == ctx.panel[probe]).all() or len(subset) != row.n_spots:
             raise ValueError(f'Call/count annotation differs at slot {probe}')
-    for row in (1, 2):
-        for k in range(1, ctx.profile.layers + 1):
-            with Image.open(ctx.read_dir / f'figures/{row}-layer{k}.png') as image:
-                if image.size != (800, 700):
-                    raise ValueError('Manual-gate image dimensions differ')
     summary = yaml.safe_load((ctx.read_dir / 'calling_summary.yaml').read_text())
     printed = sum(c != 'unprinted' for c in ctx.classes.values())
     if summary['n_printed'] != printed:
@@ -204,7 +224,7 @@ def validate(ctx, audit=False):
         'status': 'TECHNICAL_PASS_VISUAL_REVIEW_PENDING', 'run_id': ctx.run_id,
         'detected_spots': len(positions), 'called_spots': len(calls),
         'printed_slots': printed, 'unprinted_probes_all': [p for p,c in ctx.classes.items() if c == 'unprinted'],
-        'profile': ctx.config['profile'], 'manual_gate_size': [800, 700],
+        'profile': ctx.config['profile'], 'figures': checked, 'manual_gate_size': [800, 700],
         'biological_specificity_validated': False})
 
 
@@ -318,7 +338,8 @@ def execute(ctx, stage, resume=False, audit=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--config', type=Path, required=True)
+    ap.add_argument('--config', type=Path, required=True,
+                    help='Run YAML (default profile: prism30_codebook_v1)')
     ap.add_argument('--run-id', help='Assert the explicit run identity (also visible to live-reader checks)')
     ap.add_argument('--stage', choices=(*STAGES, 'all', 'calling'), default='all')
     ap.add_argument('--resume', action='store_true')
@@ -335,6 +356,8 @@ def main(argv=None):
             options.append('--qc-only')
         return run_vis(options)
     ctx = load_context(args.config)
+    if ctx.profile.implementation in {"prism30", "prism64"} and not ctx.config.get("codebook"):
+        raise ValueError("Declare codebook for the selected codebook profile")
     if args.run_id is not None and args.run_id != ctx.run_id:
         raise ValueError('CLI/config run_id differ')
     ctx.read_dir.mkdir(parents=True, exist_ok=True)

@@ -1,3 +1,5 @@
+**English** · [简体中文](configuration.zh-CN.md)   |   [Documentation](README.md)
+
 # Configuration Guide
 
 ## Standalone scripts and generic classifier
@@ -10,10 +12,10 @@ PRISM uses YAML configuration files for the **readout** and **gene calling** sta
 configs/
 ├── readout.yaml                  # Spot detection + intensity readout
 ├── gene_calling.yaml             # Gene-calling loader (selects modules + overrides)
-├── gene_calling_base.yaml        # Shared gene-calling params (channel correction, codebook, panel, features)
-├── gene_calling_gmm.yaml         # GMM method parameters
-├── gene_calling_full.yaml        # Variant preset
-├── gene_calling_spherical.yaml   # Variant preset (spherical covariance)
+├── generic/gene_calling_base.yaml        # Shared gene-calling params (channel correction, codebook, panel, features)
+├── generic/gene_calling_gmm.yaml         # GMM method parameters
+├── generic/gene_calling_full.yaml        # Variant preset
+├── generic/gene_calling_spherical.yaml   # Variant preset (spherical covariance)
 └── codebooks/
     └── prism30.csv               # PRISM30 codebook
 ```
@@ -82,8 +84,8 @@ Gene calling is config-driven and modular. `gene_calling.yaml` lists the modules
 ```yaml
 # gene_calling.yaml
 config_modules:
-  - gene_calling_base.yaml
-  - gene_calling_gmm.yaml
+  - generic/gene_calling_base.yaml
+  - generic/gene_calling_gmm.yaml
 
 overrides:
   # e.g. classification:
