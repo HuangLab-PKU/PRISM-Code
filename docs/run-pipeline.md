@@ -45,6 +45,19 @@ The mapping is canonical name to original column. This mapping applies to the ex
 
 Panels are `probe,gene,class` CSVs with exactly one row per slot. Valid classes are `RNA`, `protein` and `unprinted`. Use `-` for an unprinted slot. PRISM30 and PRISM64 also require `codebook: path/to/codebook.csv`, with `gene` identifiers `PRISM_01` onward matching panel slot numbers and the four canonical grade columns. See [acquisition profiles](acquisition-profile.md).
 
-For stitched readout, replace `readout_import` with `readout_config_dir`. Its `readout.yaml` maps an image filename to an output `chnXX` column. `--stage readout` runs the input stage by itself. `--stage calling` starts from already accepted canonical readout. `--resume` respects exact source and output receipts. `--audit` requests full table/link checks. For PRISM profiles, `publish_density: true` adds the optional spatial-cells density products when a stitched mosaic is present.
+## Start from stitched images
+
+1. Place the [stitched input](data-architecture.md) in `BASE/EXAMPLE_processed/stitched/`. For Spotiflow on an OME mosaic install `python -m pip install -e ".[mosaic,spotiflow]"` and verify the GPU and model before processing.
+2. Put a copy of [readout.yaml](../configs/readout.yaml) next to `run.yaml`. Use the same absolute `base_dir` in both files. In `run.yaml` replace the entire `readout_import` block with `readout_config_dir: .`. Keep the panel and acquisition profile.
+3. Match image filenames to `chn01` through `chn04` using the actual optics. Update channel-keyed settings such as `detection_snr` too. Declare every emitted channel in the acquisition profile. Preserve the original detector, model and threshold for a replay. A null probability threshold uses the detector default.
+4. Run the full command at the top of this page. The driver performs detection once. Do not run the standalone readout script first.
+
+## Resume and compare
+
+Paths in `run.yaml` resolve relative to that file. For the PRISM profiles, `--stage readout` runs detection or import. Use `--stage calling` after accepting that stage. Use `--resume` with unchanged inputs, configuration and stage receipts. Add `--audit` for full table and provenance checks.
+
+For an older run with `r01_ex*` headers, even if `prism_run_v1` loads, the stitched driver requires canonical channel names. To reuse the original detections choose a fresh `base_dir` and use the raw import example above. Keep the original panel, threshold and acquisition order. Compare the same spot population by `index` and inspect control counts and layer plots. Subsampling can change the fitted model. A successful subset run does not establish full-run agreement.
+
+For PRISM profiles, `publish_density: true` requests additional density products from spatial-cells and requires a stitched mosaic. Segmentation and expression matrices are separate downstream steps.
 
 See [output layout](output_layout.md), [automatic QC](qc.md) and [manual gating](manual_gating.md).

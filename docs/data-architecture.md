@@ -95,8 +95,8 @@ Contains spot-detection, intensity, and gene-calling results:
 - `position.csv`: spot coordinates (`index`, `Y`, `X`) — from `readout.py`
 - `intensity.csv`: per-channel raw intensities (`index` + one column per channel) — from `readout.py`
 - `mapping_gmm.csv`: per-spot gene assignments and probabilities — from the configured run driver
-- `intensity_corrected.csv`: unmixed intensities with fluorophore names — from the configured run driver
-- `readout_params.yaml`, `readout.log`: run parameters and log
+- `channel_manifest.json`: channel identities and acquisition metadata for v2 PRISM runs
+- `readout_params.yaml`: run parameters. The detection log lives in `../logs/readout/readout.log`.
 
 #### Segmented Directory
 Contains cell-segmentation results:
@@ -148,15 +148,15 @@ visual_dir = src_dir / 'visualization'      # figures
 
 ### Processing Pipeline
 1. **Raw Images → `stitched/`** — handled upstream by `spatial_img_core` (companion package, not yet public): focal stacking → illumination correction → resize → registration → stitching.
-2. **Stitched Images → `readout/position.csv` + `intensity.csv`** — `scripts/readout.py`.
-3. **`intensity.csv` → `readout/mapping_gmm.csv`** — `python -m prism.pipeline --config run.yaml`.
+2. **Stitched Images → `readout/position.csv` + `intensity.csv`** — `python -m prism.pipeline --config run.yaml --stage readout`.
+3. **`intensity.csv` → `readout/mapping_gmm.csv`** — `python -m prism.pipeline --config run.yaml --stage calling`.
 4. **DAPI → `segmented/dapi_centroids.csv`** — `scripts/segment_dapi.py`.
 5. **`mapping_gmm.csv` + `dapi_centroids.csv` → expression matrix** — `notebooks/cell_typing_and_analysis.ipynb`.
 
 ### File Dependencies
 - Spot detection requires stitched images
 - Gene calling requires readout results
-- Cell segmentation requires both readout and DAPI images
+- DAPI segmentation requires the nuclear image
 - Expression matrix requires both gene calling and cell segmentation results
 
 ## Best Practices
@@ -192,4 +192,3 @@ visual_dir = src_dir / 'visualization'      # figures
 2. Check file sizes and formats
 3. Validate directory structure
 4. Test file accessibility
-

@@ -1,34 +1,35 @@
-# Quick Start
+# Quick start
 
-PRISM is the **post-stitching** half of the pipeline: `readout` → `gene_calling` → `cell_segmentation` → `analysis`. For the pipeline overview and diagram, see the [main README](../README.md); for sample-data downloads, see [Data Sources](../README.md#data-sources).
+Start in the PRISM-Code checkout with Python 3.10 or newer. The [installation guide](installation.md) covers optional detectors, mosaic formats and segmentation.
 
-Install the package first — see the [Installation Guide](installation.md). All commands below run from the repository root.
+## Run a synthetic example
 
-## Option A: Start from Stitched Images (Recommended for Beginners)
+This [generator](../examples/prism46_demo.py) creates two raw tables, a 46-slot panel, an acquisition profile and a run configuration. No image download, GPU, detector weights or private package is required for this example.
 
-**Prerequisites:**
-- Download sample data from Zenodo (e.g. [MouseEmbryo](https://zenodo.org/records/13219763)); see [Data Sources](../README.md#data-sources) for the full list.
-- Organize data according to [Data Architecture](data-architecture.md): stitched images under `<RUN_ID>_processed/stitched/`, either one `mosaic.ome.tif` / `mosaic.ome.zarr` (current stitching output; needs `pip install -e ".[mosaic]"`) or one TIFF per channel.
+```bash
+python -m pip install -e .
+python -m examples.prism46_demo prism_demo
+python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO --audit
+```
 
-**Workflow Steps:**
+The generator requires a **new** directory. To repeat the example from scratch, change `prism_demo` in both commands. The synthetic controls deliberately contain signal. Use this example to check file handling and plotting only.
 
-1. Prepare an acquisition profile and a run config. See [Run PRISM](run-pipeline.md) for examples from stitched images or existing raw spot tables.
-2. Run the configured workflow.
+Look under `prism_demo/DEMO_processed/`.
 
-   ```bash
-   python -m prism.pipeline --config run.yaml
-   ```
+| Check | Expected result |
+| --- | --- |
+| `readout/validation.json` | 21,400 input spots, 43 printed slots and technical acceptance pending visual review |
+| `readout/mapping_gmm.csv` | One row per called spot. Join to positions by `index`, since filtering changes the row count. |
+| `readout/figures/` | Six 800 × 700 plots, `1-layer1.png` through `2-layer3.png` |
+| `readout/readout_qc.png` and `readout/gene_calling_qc.png` | [QC reports](qc.md) with matching JSON files |
+| `logs/prism46/gene_counts.csv` | Counts for all 46 slots, including unprinted controls |
 
-   Readout, per-spot mapping and QC appear in `readout/`. The GMM mapping is `readout/mapping_gmm.csv`. Use the [manual gating option](manual_gating.md) when you need to draw polygons on the colour-space plots.
-3. Use [the segmentation and downstream steps](detailed-usage.md) for DAPI nuclei and cell-by-gene analysis.
+To review the colour space, run `python -m prism.gating --config prism_demo/run.yaml serve --port 8765` and follow the [manual gating guide](manual_gating.md). Manual assignments are separate from the automatic mapping.
 
-## Option B: Start from Raw Unstitched Images (Full Pipeline)
+## Use your own data
 
-PRISM does not ship an in-tree image-processing layer. For raw → stitched output (focal stacking, illumination correction, registration, pcorr_bigstitcher / MIST stitching, AIRLOCALIZE), use the companion `spatial_img_core` package (**not yet public** — request access at **huanglab111@gmail.com**). Once stitched images land under `<RUN_ID>_processed/stitched/`, continue with **Option A** above.
+1. Choose the [numerical profile](run-pipeline.md) for your panel and optics. Replace the synthetic targets and [acquisition metadata](acquisition-profile.md). Keep unprinted slots in the panel.
+2. For **raw spot tables**, configure `readout_import` and verify the column mapping against the original acquisition. For **stitched images**, use `readout_config_dir` instead and install the detector and format extras. See [input setup](run-pipeline.md#start-from-stitched-images).
+3. Run `python -m prism.pipeline --config run.yaml --audit`. Check the [output layout](output_layout.md), control calls and plots before interpreting counts. [Segmentation and cell analysis](detailed-usage.md) are separate steps.
 
-## Next Steps
-
-- View [Detailed Usage Guide](detailed-usage.md) for comprehensive workflow instructions
-- Understand [Data Architecture](data-architecture.md) requirements
-- Refer to [Installation Guide](installation.md) for environment setup
-- Explore [Configuration Guide](configuration.md) for parameter customization
+[Published datasets](../README.md#data-sources) may use historical column names or image layouts. Raw tiles require upstream stitching before image readout.

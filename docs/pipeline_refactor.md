@@ -37,14 +37,12 @@ Target: retain exp20 PRISM46 numerical behaviour and make one supported route fr
    pure-layer calls. Historical runs use more than one optical recipe and
    threshold. Bind the selected run's actual calibration to its acquisition
    profile before qualifying the new automatic fit on it.
-7. [ ] Release disposition. Preserve the NBT tag. The integrated candidate
-   replaces the overlapping #9/#10 changes once reviewed and links the two
-   issue fixes. A GitHub merge or tagged release is recorded independently.
+7. [x] PR #11 merged into main at `b9490ef`. The NBT tag remains available.
 
 The final local regression passed 128 tests with 3 optional skips. The candidate
-is recorded in [draft PR #11](https://github.com/HuangLab-PKU/PRISM-Code/pull/11).
+is recorded in [merged PR #11](https://github.com/HuangLab-PKU/PRISM-Code/pull/11).
 PRs #9 and #10 are closed as superseded with their source branches preserved.
-Issues #5 and #7 are linked for closure when the replacement merges.
+The replacement references issues #5 and #7.
 
 ### Hosted review acceptance
 

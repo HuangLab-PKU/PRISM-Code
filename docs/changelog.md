@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Getting started
+
+- Add a reproducible [PRISM46 demo](quick-start.md) with synthetic raw tables, panel, acquisition metadata and an audited regression test.
+- Clarify legacy imports, detector configuration, optional dependencies and output paths.
+
 ### Pipeline consolidation
 
 - Route PRISM30, PRISM31, PRISM46 and the opt-in PRISM64 and VIS profiles through

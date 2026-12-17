@@ -1,6 +1,8 @@
 # Configuration Guide
 
-## Overview
+## Standalone scripts and generic classifier
+
+For `python -m prism.pipeline`, start with [run.yaml](run-pipeline.md). The modular `gene_calling*.yaml` files below configure the generic classifier. Editing them does not select a run profile.
 
 PRISM uses YAML configuration files for the **readout** and **gene calling** stages. **Cell segmentation** is configured in Python (no YAML). Configuration files live in `configs/`:
 
@@ -165,7 +167,7 @@ See `gene_calling_base.yaml` for the full set of feature-extraction, evaluation,
 Cell segmentation has **no YAML file**. Parameters are defined by the `SegmentationConfig` class in `prism/cell_segmentation/segmentation_config.py`, and the common ones are exposed as `scripts/segment_dapi.py` command-line flags:
 
 ```bash
-python scripts/segment_dapi.py <RUN_ID> \
+python scripts/segment_dapi.py EXAMPLE \
     --base-dir /path/to/processed \
     --nucleus-image cyc_1_DAPI.tif \
     --method auto \           # watershed | stardist | auto

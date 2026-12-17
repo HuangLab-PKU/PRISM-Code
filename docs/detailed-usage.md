@@ -6,7 +6,7 @@ All commands run from the repository root after `pip install -e .` (see the [Ins
 
 ## Data Layout
 
-PRISM reads stitched images from `<RUN_ID>_processed/stitched/` and writes results to `readout/`, `segmented/`, and `visualization/` under the same `<RUN_ID>_processed/` directory. See [Data Architecture](data-architecture.md) for the full directory layout, file-naming conventions, and the upstream directories produced by `spatial_img_core`.
+PRISM reads stitched images from `<RUN_ID>_processed/stitched/` and writes results to `readout/` and, for segmentation, `segmented/` under the same `<RUN_ID>_processed/` directory. See [Data Architecture](data-architecture.md) for the full directory layout, file-naming conventions, and the upstream directories produced by `spatial_img_core`.
 
 Stitched input comes in one of three layouts; PRISM reads whichever is present:
 
@@ -39,10 +39,10 @@ PRISM expects its output under `<RUN_ID>_processed/stitched/`: the `mosaic.ome.t
 
 ## 3. Spot Detection / Readout
 
-`scripts/readout.py` detects RNA spots on each stitched channel and reads out per-channel intensities. It is configured by `configs/readout.yaml` and takes the `RUN_ID` on the command line:
+For a [configured run](run-pipeline.md), use the driver alone. The standalone alternative `scripts/readout.py` detects RNA spots on each stitched channel and reads out per-channel intensities. It is configured by `configs/readout.yaml` and takes the `RUN_ID` on the command line:
 
 ```bash
-python scripts/readout.py <RUN_ID>
+python scripts/readout.py EXAMPLE
 ```
 
 Edit `configs/readout.yaml` first:
@@ -56,13 +56,13 @@ See the [Configuration Guide](configuration.md) for the full parameter reference
 **Outputs** (under `<RUN_ID>_processed/readout/`):
 - `position.csv`: `index`, `Y`, `X`
 - `intensity.csv`: `index` + one raw-intensity column per channel (original channel names)
-- `readout_params.yaml`, `readout.log`
+- `readout_params.yaml` and a separate log at `../logs/readout/readout.log`
 
 > Readout does **not** apply scaling, renaming, or crosstalk correction — those are handled in the gene-calling step.
 
 ### 3D Spot Detection
 
-For confocal / light-sheet 3D stacks, we recommend [AIRLOCALIZE](https://github.com/timotheelionnet/AIRLOCALIZE) for 3D spot extraction (it has a well-designed UI for parameter tuning). The Python wrapper and MATLAB tree now live in the companion `spatial_img_core` package — invoke them from there. Inputs come from `<RUN_ID>_processed/stitched/`, outputs go to `<RUN_ID>_processed/readout/`. Decode and call genes with `notebooks/readout_gene_calling_3D.ipynb`.
+For confocal / light-sheet 3D stacks, we recommend [AIRLOCALIZE](https://github.com/timotheelionnet/AIRLOCALIZE) for 3D spot extraction (it has a well-designed UI for parameter tuning). The Python wrapper and MATLAB tree now live in the companion `spatial_img_core` package — invoke them from there. Inputs come from `<RUN_ID>_processed/stitched/`, outputs go to `<RUN_ID>_processed/readout/`. Decode and call genes with `notebooks/readout_gene_calling_3d.ipynb`.
 
 ## 4. Gene Calling
 
@@ -75,7 +75,7 @@ GMM writes `readout/mapping_gmm.csv` and VIS PoSTcode writes `readout/mapping_po
 `scripts/segment_dapi.py` segments nuclei from the DAPI channel:
 
 ```bash
-python scripts/segment_dapi.py <RUN_ID>
+python scripts/segment_dapi.py EXAMPLE --base-dir /path/to/processed
 ```
 
 Options: `--base-dir`, `--nucleus-image` (default `cyc_1_DAPI.tif`), `--method` (`watershed` / `stardist` / `auto`), `--dimension` (`2d` / `3d` / `auto`).
@@ -88,7 +88,7 @@ Options: `--base-dir`, `--nucleus-image` (default `cyc_1_DAPI.tif`), `--method` 
 
 ## 6. Cell-by-Gene Matrix & Cell Typing
 
-The expression matrix assigns each RNA spot (`mapping.csv`) to its nearest nucleus (`dapi_centroids.csv`). This step, together with cell typing and downstream spatial analysis, is done in `notebooks/cell_typing_and_analysis.ipynb` (and `notebooks/co-expression_analysis.ipynb` for co-expression). If you have a better assignment strategy for your data, you can substitute it here.
+The expression matrix assigns each RNA spot (`mapping_gmm.csv` for GMM runs) to its nearest nucleus (`dapi_centroids.csv`). This step, together with cell typing and downstream spatial analysis, is done in `notebooks/cell_typing_and_analysis.ipynb` (and `notebooks/co-expression_analysis.ipynb` for co-expression). If you have a better assignment strategy for your data, you can substitute it here.
 
 ## Additional Resources
 

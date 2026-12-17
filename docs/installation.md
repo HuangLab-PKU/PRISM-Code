@@ -1,30 +1,20 @@
 # Installation
 
-PRISM is a standard PEP 621 Python package; all dependencies are declared in `pyproject.toml`. It requires **Python ≥ 3.10**.
-
 ## 1. Install the package
+
+Use Python 3.10 or newer. Create a dedicated environment before installing from the checkout.
 
 ```bash
 git clone https://github.com/HuangLab-PKU/PRISM-Code
 cd PRISM-Code
-pip install -e .
-```
-
-We recommend a dedicated environment (conda/mamba shown; a `venv` works too):
-
-```bash
-mamba create -n prism python=3.11
+mamba create -n prism python=3.11 pip
 mamba activate prism
-pip install -e .
+python -m pip install -e .
+python -c "import prism; print(prism.__file__)"
+python -m prism.pipeline --help
 ```
 
-Verify:
-
-```bash
-python -c "from prism.gene_calling.pipeline import SignalClassificationPipeline; from prism.readout.spot_detection import get_spot_coordinates; print('ok')"
-```
-
-The baseline covers intensity readout, the **GMM** and **codebook-GMM** gene-calling methods, and DAPI segmentation via the cellpose path.
+Check that the printed path points to this checkout, especially when multiple editable copies exist. The baseline supports raw table import and GMM calling. Try the [synthetic example](quick-start.md) before downloading images.
 
 ## 2. Spot-detection backend (Spotiflow)
 
@@ -34,7 +24,7 @@ The default `detection_method: spotiflow` in `configs/readout.yaml` needs **Spot
 pip install -e ".[spotiflow]"
 ```
 
-`scripts/readout.py` runs Spotiflow with `device='cuda'`, so the default detection path needs a CUDA GPU. Without a GPU (or if you skip the install), set `detection_method: gaussian_tophat` (or `tophat`) in `configs/readout.yaml` to use the traditional detectors — no extra install or GPU needed.
+Set `device: cuda` for GPU detection. An empty device setting allows automatic selection. Without a GPU (or if you skip the install), set `detection_method: gaussian_tophat` (or `tophat`) in `configs/readout.yaml` to use the traditional detectors — no extra install or GPU needed.
 
 ## 3. Optional extras
 
@@ -49,26 +39,24 @@ pip install -e ".[spotiflow]"
 
 ### PoSTcode (experimental, HuangLab fork)
 
-PoSTcode is **not on PyPI**. It is vendored in the public SPRINTseq repository; install it editable from there:
+The `postcode` extra installs the framework dependencies. Obtain the matching HuangLab PoSTcode fork separately. From PRISM-Code, replace the example path with the directory containing its package metadata.
 
 ```bash
-git clone https://github.com/HuangLab-PKU/SPRINTseq
-pip install -e ".[postcode]"
-pip install -e SPRINTseq/experiments/src/postcode
-python -c "import postcode; print('ok')"
+python -m pip install -e ".[postcode]"
+python -m pip install -e /path/to/SPRINTseq/experiments/src/postcode
+python -c "import postcode; print(postcode.__file__)"
 ```
 
 PoSTcode is an **opt-in, experimental** alternative to the default GMM methods. (`pip install postcode` would install an unrelated package — use the vendored tree.)
 
 ### StarDist environment (TensorFlow 2.10)
 
-StarDist still ships TensorFlow 2.10 wheels, which pin `numpy < 2` and conflict with the NumPy 2.x baseline. Build StarDist in a **separate** environment:
+The `stardist-tf` extra pins TensorFlow 2.10.1. Keep its NumPy version below 2. Build StarDist in a **separate** environment:
 
 ```bash
 mamba create -n prism-stardist python=3.10
 mamba activate prism-stardist
-cd PRISM-Code
-pip install -e ".[stardist-tf]"
+python -m pip install "numpy<2" -e ".[stardist-tf]"
 python -c "import tensorflow as tf; print('GPUs:', tf.config.list_physical_devices('GPU'))"
 ```
 
@@ -82,20 +70,14 @@ PRISM starts from stitched images. If you need the raw-image → stitched-image 
 
 ## 5. Everyday use
 
-After activating the environment, run scripts from the repository root:
+Prepare a [run configuration](run-pipeline.md) before calling the driver. For segmentation, supply the parent of the processed run directory and the matching run ID.
 
 ```bash
-python scripts/readout.py <RUN_ID>
 python -m prism.pipeline --config run.yaml
-python scripts/segment_dapi.py <RUN_ID>
+python scripts/segment_dapi.py EXAMPLE --base-dir /path/to/processed
 ```
 
-The `prism` package imports from any working directory (the editable install resolves via site-packages):
-
-```python
-from prism.gene_calling.pipeline import SignalClassificationPipeline
-from prism.readout.spot_detection import get_spot_coordinates
-```
+For development, install `python -m pip install -e ".[test,mosaic]"` and run `python -m pytest -q -rs` from the repository root.
 
 ## Troubleshooting
 

@@ -1,62 +1,32 @@
 # PRISM Code
 
-PRISM (**P**rofiling of **R**NA **I**n-situ through **S**ingle-round i**M**aging) is an innovative method that employs a multi-channel color barcoding to distinguish a wide array of RNA transcripts in large-scale tissues with sub-micron resolution through a single staining and imaging cycle, making it fast and free of problems associated with fluidics-dependency and inter-round spot shift.
+PRISM identifies RNA molecules from colour and intensity measurements in a single imaging round. This repository starts with stitched images or raw per-spot intensities and produces spot assignments, diagnostic plots and quality reports. DAPI segmentation is a separate step.
 
-For more information, please read the article: 
-- [Nature Biotechnology 2025.10.30](https://doi.org/10.1038/s41587-025-02883-7)
-- [bioRxiv 2024.6.29](https://doi.org/10.1101/2024.06.29.601330).
+[Paper in Nature Biotechnology](https://doi.org/10.1038/s41587-025-02883-7) · [Preprint](https://doi.org/10.1101/2024.06.29.601330) · [Documentation](docs/README.md) · [Changelog](docs/changelog.md)
 
-This repository provides the **post-stitching** computational pipeline for PRISM: spot detection, gene calling, and cell segmentation on stitched PRISM images (2D and 3D). Image acquisition — focal stacking, illumination correction, registration, stitching — is handled by the companion package `spatial_img_core` (**not yet public**; request access at huanglab111@gmail.com). The codebase is modular and configurable for different experimental setups and tissue types.
+## Try PRISM46
 
-## Documentation
+Use Python 3.10+ in a dedicated environment. This synthetic example runs without microscopy data or a GPU.
 
-For detailed documentation, please refer to the [docs](docs/) directory:
-
-- **[Quick Start](docs/quick-start.md)** - Get started quickly
-- **[Installation Guide](docs/installation.md)** - Complete installation instructions
-- **[Detailed Usage Guide](docs/detailed-usage.md)** - Comprehensive workflow documentation
-- **[Configuration Guide](docs/configuration.md)** - Parameter configuration
-- **[Data Architecture](docs/data-architecture.md)** - Data structure requirements
-- **[Changelog](docs/changelog.md)** - Project change history
-
-## Quick Start
-
-For detailed setup and usage instructions, see the [Quick Start Guide](docs/quick-start.md).
-
-**Basic Setup:**
 ```bash
 git clone https://github.com/HuangLab-PKU/PRISM-Code
 cd PRISM-Code
-pip install -e .
+python -m pip install -e .
+python -m examples.prism46_demo prism_demo
+python -m prism.pipeline --config prism_demo/run.yaml --run-id DEMO --audit
 ```
 
-**Prerequisites:**
-- Python 3.10+
-- (Optional) GPU for StarDist segmentation or PoSTcode gene calling — see [installation guide](docs/installation.md)
-- (Optional) `spatial_img_core` for the upstream raw-image → stitched-image steps. It is **not yet public**; request access from the authors at **huanglab111@gmail.com**.
+Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validation.json` and the six layer plots in `figures/`. The [quick start](docs/quick-start.md) explains the expected results.
 
-Run a configured profile with `python -m prism.pipeline --config run.yaml`. See [run configuration](docs/run-pipeline.md) and [manual gating](docs/manual_gating.md).
+## Choose a starting point
 
-## Complete Workflow Overview
-
-The PRISM code consists of the following post-stitching components: **readout**, **gene_calling**, **cell_segmentation**, and downstream **analysis** (cell typing, subcellular). Upstream steps (probe design → experiment → raw images → stitched images) are handled by the [`probe_designer`](https://github.com/tangmc0210/probe_designer) and `spatial_img_core` packages. `probe_designer` is public; `spatial_img_core` is **not yet public** — request access at **huanglab111@gmail.com**.
-
-```mermaid
-graph LR
-    A["Probe Design (probe_designer)"] --> B["Experiment"];
-    B --> C["Raw Images (2D / 3D)"];
-
-    subgraph "Upstream: spatial_img_core (not yet public)"
-        C --> D["Stitched Images"];
-    end
-
-    subgraph "PRISM (this repo)"
-        D --> E("Spot Detection / Readout");
-        E --> F("Gene Calling");
-        F --> G["Cell Segmentation"];
-        G --> H["Analysis"];
-    end
-```
+| Input or goal | Next step |
+| --- | --- |
+| Saved raw intensities | [Map columns and import tables](docs/run-pipeline.md#import-saved-raw-intensities) into a fresh run. |
+| Stitched channels or OME mosaic | [Install the relevant extras](docs/installation.md) and [configure detection](docs/run-pipeline.md#start-from-stitched-images). |
+| Existing calls | Review [QC](docs/qc.md) and optionally [draw gates](docs/manual_gating.md). |
+| Raw tiles | Stitch upstream with `spatial_img_core` (access on request) or prepare a [supported layout](docs/data-architecture.md). |
+| Paper-era workflows | Use the [publication tag](https://github.com/HuangLab-PKU/PRISM-Code/tree/publication-NBT-tag) with its matching instructions. |
 
 ## Data Sources
 

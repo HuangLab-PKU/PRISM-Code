@@ -1,7 +1,7 @@
 # Readout pipeline config (RUN_ID is passed via command line)
 
 # Base directory for processed data; output goes to BASE_DIR / "{RUN_ID}_processed".
-# Override on the command line with --base-dir.
+# Use the same absolute directory as in run.yaml.
 base_dir: "/path/to/processed"
 
 # Input channels.  `file` is the stitched image under the stitched dir, named by

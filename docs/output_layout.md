@@ -3,8 +3,8 @@
 New runs keep scientific products and resumable execution evidence separate:
 
 - `stitched/`: final image products.
-- `readout/`: `intensity.csv`, `position.csv`, method-specific `mapping_*.csv`, readout and gene-calling QC figures/JSON, required model metadata, one `density_Q20/` directory and `density_Q20_all.tif` with the standard Thermal LUT.
-- `segmented/`: accepted masks, cell positions, spot assignments and cell-expression matrices.
+- `readout/`: `intensity.csv`, `position.csv`, method-specific `mapping_*.csv`, readout and gene-calling QC figures/JSON, required model metadata, optionally one `density_Q20/` directory and `density_Q20_all.tif` with the standard Thermal LUT.
+- `segmented/` (separate downstream steps): accepted masks, cell positions, spot assignments and cell-expression matrices.
 - `logs/`: runtime logs (`readout/readout.log`), stage receipts, observation checks, failed-registration diagnostics (`registration_history/registration_unresolved.json`).
 - `archive/`: superseded products, fitting intermediates and `observation_repair/`; historical pointer transactions live under `archive/result_history/`.
 

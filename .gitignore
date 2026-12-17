@@ -48,3 +48,6 @@ build/
 .idea/
 *.swp
 *.swo
+
+# Local quick-start run
+/prism_demo/
