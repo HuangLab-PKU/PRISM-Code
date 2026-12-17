@@ -94,6 +94,14 @@ For development, install `python -m pip install -e ".[test,mosaic]"` and run `py
 ### StarDist can't find a GPU on Windows
 - Only an environment with TF 2.10 + matching CUDA 11.2 / cuDNN 8.1 has GPU StarDist; other environments run CPU-only.
 
+### Windows GMM initialization fails with `GetModuleFileNameEx`
+
+Check `python -c "import threadpoolctl as t; print(t.__version__, t.__file__)"`.
+If a user installation shadows the environment, try `python -s -m prism.pipeline --config run.yaml`.
+The `-s` flag excludes user-site packages for this invocation. Install the package
+and dependencies inside the active environment first. The Windows regression
+suite has passed with threadpoolctl 3.8.0 in the environment.
+
 ### Do I reinstall after editing code?
 - No. `pip install -e .` is an editable install; edits under `prism/` take effect immediately. Re-run it only after changing `pyproject.toml` dependencies, scripts, or package configuration.
 

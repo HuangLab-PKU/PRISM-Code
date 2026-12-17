@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Manual review and navigation
+
+- Import binary desktop masks against verified offline layer images with `prism.gating apply-masks`. Existing polygon documents remain supported.
+- Move `scripts/legacy/` to [archive/scripts](../archive/README.md) and document individual commands and notebooks.
+
 ### Getting started
 
 - Add a reproducible [PRISM46 demo](quick-start.md) with synthetic raw tables, panel, acquisition metadata and an audited regression test.

@@ -66,3 +66,18 @@ The gate document stores continuous colour-space coordinates and is tied to the
 run, acquisition, panel, rasters, positions and labelled spots. The CLI uses the
 same selector as the browser and records a sidecar receipt for the exported CSV.
 Keep offline exports with the project data when they contain sensitive material.
+
+
+## Import masks drawn in a desktop GUI
+
+Use `export` above **before drawing**. Keep `manifest.js` and the original layer PNGs together. Draw on a copy of an exported image and save a separate binary grayscale PNG at the original size. White (255) selects spots and black (0) excludes them. Do not resize, crop or save a screenshot. Check the mask overlay against its source before import.
+
+```bash
+python -m prism.gating --config run.yaml apply-masks --bundle gate_review --mask 2-layer1.png 1 mask_1.png --output mapping_masks.csv
+```
+
+Each `--mask` takes the original image filename, a **panel probe number** and the mask path. Repeat the option for multiple masks. In `2-layer1.png`, 2 is the view and 1 is the first layer. A historical cluster label may differ from the probe number. Check the panel and original label mapping explicitly.
+
+This command checks the exported run and image hashes. A bare PNG cannot prove which image it was drawn on. Only import masks whose origin you know. With a different raster, layer split or source run, redraw on a fresh export. Use the [paper version](https://github.com/HuangLab-PKU/PRISM-Code/tree/publication-NBT-tag) for original desktop sessions.
+
+The CSV contains only visible, selected spots. All spots sharing a selected pixel are included. Masks for one target are combined. Conflicting targets, empty selections, unknown probes and unprinted probes are rejected. The receipt records image names and mask hashes. Existing files are never replaced. Use browser polygons for trim, relabel or revised layer cuts.

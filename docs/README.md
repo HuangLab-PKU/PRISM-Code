@@ -18,4 +18,6 @@
 | Run individual stages or segmentation | [Detailed usage](detailed-usage.md) |
 | Tune standalone scripts and the generic classifier | [Configuration](configuration.md) |
 
+Consult the [script index](../scripts/README.md), [notebook guide](../notebooks/README.md) and [archive](../archive/README.md) for historical commands and current replacements.
+
 See the [changelog](changelog.md) and [profile integration record](pipeline_refactor.md) for version history. The [project README](../README.md) links to the paper, sample datasets and support.

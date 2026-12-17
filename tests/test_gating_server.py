@@ -140,3 +140,74 @@ def test_manual_layer_cut_moves_visible_spot_in_preview_and_output(context):
     calls = workspace.mapping(doc, result)
     assert set(calls["index"]) == {2, 5} and set(calls.G_layer) == {1}
     assert spots.G_layer.tolist() == pd.read_csv(path).G_layer.tolist()
+
+
+def test_exported_mask_matches_visible_points(context, tmp_path):
+    from prism.gating import main
+
+    bundle = tmp_path / "review"
+    args = ["--config", str(context.config_path)]
+    main([*args, "export", "--directory", str(bundle)])
+    mask = tmp_path / "mask_1.png"
+    image = Image.new("L", (80, 70))
+    # Upper right quadrant, including a rejected point and excluding the left half.
+    image.paste(255, (40, 0, 80, 35))
+    image.save(mask)
+    output = tmp_path / "calls.csv"
+    command = [*args, "apply-masks", "--bundle", str(bundle), "--output", str(output)]
+    gate = ["--mask", "2-layer1.png", "1", str(mask)]
+    original = (context.read_dir / "mapping_gmm.csv").read_bytes()
+    with pytest.raises(ValueError, match="overlap"):
+        main([*command, *gate, "--mask", "1-layer1.png", "2", str(mask)])
+    assert not output.exists()
+    main([*command, *gate, *gate])
+    result = pd.read_csv(output)
+    assert set(result["index"]) == {1, 2} and len(result) == 2
+    assert result.Probability.isna().all()
+    assert set(result.Gene) == {"G1"}
+    receipt = json.loads((tmp_path / "calls.csv.receipt.json").read_text())
+    assert receipt["gate_counts"][0]["image"] == "2-layer1.png"
+    assert receipt["gate_counts"][0]["mask_sha256"]
+    assert [row["count"] for row in receipt["gate_counts"]] == [2, 0]
+    assert (context.read_dir / "mapping_gmm.csv").read_bytes() == original
+    with pytest.raises(FileExistsError):
+        main([*command, *gate])
+
+
+def test_refuse_wrong_mask_or_source(context, tmp_path):
+    from prism.gating import apply_masks, export_bundle
+
+    bundle = tmp_path / "review"
+    export_bundle(context, bundle)
+    mask = tmp_path / "mask.png"
+    output = tmp_path / "manual.csv"
+
+    def apply():
+        apply_masks(context, bundle, [("1-layer1.png", "1", mask)], output)
+
+    for size, value, error in [((70, 80), 255, "size"), ((80, 70), 120, "black"),
+                               ((80, 70), 0, "No visible")]:
+        Image.new("L", size, value).save(mask)
+        with pytest.raises(ValueError, match=error):
+            apply()
+    with pytest.raises(ValueError, match="unknown"):
+        apply_masks(context, bundle, [("1-layer1.png", "99", mask)], output)
+    exif = Image.Exif()
+    exif[274] = 3
+    Image.new("L", (80, 70), 255).save(mask, exif=exif)
+    with pytest.raises(ValueError, match="grayscale"):
+        apply()
+    manifest = bundle / "manifest.js"
+    original = manifest.read_text()
+    manifest.write_text(original.replace('"width": 80', '"width": 81'))
+    with pytest.raises(ValueError, match="does not match"):
+        apply()
+    manifest.write_text(original)
+    (bundle / "1-layer1.png").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="unchanged"):
+        apply()
+    with (context.read_dir / "position.csv").open("a") as stream:
+        stream.write("\n")
+    with pytest.raises(ValueError, match="does not match"):
+        apply()
+    assert not output.exists()

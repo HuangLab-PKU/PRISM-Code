@@ -374,6 +374,69 @@ def apply_gates(ctx, gates_path, output):
     workspace = GateWorkspace(ctx)
     result = workspace.assignments(document)
     calls = workspace.mapping(document, result)
+    _publish_mapping(output, calls, workspace, document, result[1],
+                     hashlib.sha256(encoded).hexdigest())
+
+
+def apply_masks(ctx, bundle: Path, masks: list, output: Path) -> None:
+    """Select visible spots from binary masks drawn on an exported layer."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    if not 1 <= len(masks) <= 128:
+        raise ValueError("Supply between 1 and 128 masks")
+    workspace = GateWorkspace(ctx)
+    script = (bundle / "manifest.js").read_text(encoding="utf-8").strip()
+    prefix = "window.prismGateBundle = "
+    if not script.startswith(prefix) or not script.endswith(";"):
+        raise ValueError("Expected an exported gate bundle")
+    saved = json.loads(script[len(prefix):-1])
+    expected = manifest(ctx, workspace.source, workspace.meta)
+    if saved != json.loads(json.dumps(expected)):
+        raise ValueError("Mask bundle does not match the run")
+    layers = expected["layers"]
+    by_name = {name: layer for layer, names in layers.items() for name in names}
+    evidence = np.zeros(len(workspace.ids), dtype=np.int32)
+    counts = []
+    size = (workspace.meta["width_px"], workspace.meta["height_px"])
+    for name, probe, path in masks:
+        if name not in by_name or digest(bundle / name) != workspace.source["images_sha256"][name]:
+            raise ValueError("Mask requires an unchanged exported layer image")
+        slot = int(probe)
+        if slot not in ctx.panel or ctx.classes[slot] == "unprinted":
+            raise ValueError("Mask refers to an unknown or unprinted probe")
+        layer = by_name[name]
+        encoded = Path(path).read_bytes()
+        with Image.open(BytesIO(encoded)) as image:
+            if (image.format != "PNG" or image.size != size or image.mode not in {"1", "L"}
+                    or image.n_frames != 1 or "transparency" in image.info
+                    or image.getexif().get(274, 1) != 1):
+                raise ValueError(f"Expected one grayscale PNG mask of size {size}")
+            pixels = np.asarray(image.convert("L")).ravel()
+        if not np.isin(pixels, [0, 255]).all():
+            raise ValueError("Mask must contain only black and white pixels")
+        rows = workspace.rows[layer]
+        selected = rows[pixels[workspace.raster_pixels[rows]] == 255]
+        if not len(selected):
+            raise ValueError(f"No visible spots matched the mask for probe {slot}")
+        if np.any((evidence[selected] != 0) & (evidence[selected] != slot)):
+            raise ValueError("Masks overlap for different targets")
+        added = int(np.count_nonzero(evidence[selected] == 0))
+        evidence[selected] = slot
+        counts.append({"layer": layer, "probe": slot, "count": added,
+                       "matched_spots": len(selected),
+                       "image": name, "mask_sha256": hashlib.sha256(encoded).hexdigest()})
+    document = {"mode": "gates_only"}
+    calls = workspace.mapping(document, (evidence, counts, []))
+    _publish_mapping(output, calls, workspace, document, counts, None)
+
+
+def _publish_mapping(output, calls, workspace, document, counts, gates_hash):
+    receipt = output.with_suffix(output.suffix + ".receipt.json")
+    if output.exists() or receipt.exists():
+        raise FileExistsError(output)
+
     output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
                             dir=output.parent, delete=False) as stream:
@@ -387,11 +450,11 @@ def apply_gates(ctx, gates_path, output):
     try:
         record = {"schema": "prism_manual_receipt_v1", "source": workspace.source,
                   "implementation_sha256": implementation_fingerprint(),
-                  "gates_sha256": hashlib.sha256(encoded).hexdigest(),
+                  "gates_sha256": gates_hash,
                   "mode": document.get("mode", "gates_only"),
                   "baseline_mapping_sha256": document.get("baseline_mapping_sha256"),
                   "mapping_sha256": digest(temporary), "n_output": len(calls),
-                  "gate_counts": result[1]}
+                  "gate_counts": counts}
         # Same-directory hard link publishes the complete file with no replacement.
         os.link(temporary, output)
         with receipt.open("x", encoding="utf-8") as stream:
@@ -409,6 +472,11 @@ def main(argv=None):
     apply = commands.add_parser("apply")
     apply.add_argument("--gates", type=Path, required=True)
     apply.add_argument("--output", type=Path, required=True)
+    masks = commands.add_parser("apply-masks", help="Import binary PNGs from an offline review")
+    masks.add_argument("--bundle", type=Path, required=True)
+    masks.add_argument("--mask", nargs=3, action="append", required=True,
+                       metavar=("LAYER_IMAGE", "PROBE", "MASK_PNG"))
+    masks.add_argument("--output", type=Path, required=True)
     server = commands.add_parser("serve")
     server.add_argument("--port", type=int, default=8764)
     server.add_argument("--origin", help="Exact HTTPS origin of an authenticated reverse proxy")
@@ -416,6 +484,8 @@ def main(argv=None):
     ctx = load_context(args.config)
     if args.command == "export":
         export_bundle(ctx, args.directory)
+    elif args.command == "apply-masks":
+        apply_masks(ctx, args.bundle, args.mask, args.output)
     elif args.command == "apply":
         apply_gates(ctx, args.gates, args.output)
     else:

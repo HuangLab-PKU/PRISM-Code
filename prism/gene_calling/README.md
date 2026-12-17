@@ -1,4 +1,6 @@
-# Signal Classification Framework
+# Generic classification API
+
+For new runs, start with [the configured driver](../../docs/run-pipeline.md). This page describes the separate modular Python API. Use [the gate editor](../../docs/manual_gating.md) for manual review.
 
 A flexible and extensible framework for classifying signal points based on multi-channel intensity values. This framework is designed specifically for PRISM (Profiling of RNA In-situ through Single-round iMaging) data analysis.
 
@@ -173,18 +175,9 @@ The framework provides comprehensive evaluation including:
 - **Visualizations**: Feature space plots, cluster size distributions, confidence distributions
 - **Statistical Analysis**: Feature distributions across clusters
 
-## Examples
+## Related workflows
 
-See `scripts/gene_calling.py` for a complete runnable example, and the notebooks in `notebooks/` (e.g. `gene_calling_GMM.ipynb`, `readout_gene_calling_2D.ipynb`) for interactive workflows.
-
-## Integration with PRISM Pipeline
-
-The framework is designed to integrate seamlessly with the existing PRISM pipeline:
-
-1. **Input**: Uses standard PRISM intensity and coordinate files
-2. **Configuration**: Follows PRISM configuration patterns
-3. **Output**: Generates results compatible with downstream PRISM analysis
-4. **Visualization**: Uses PRISM color schemes and plotting conventions
+See [standalone commands](../../scripts/README.md) and the [notebook guide](../../notebooks/README.md). The calling script runs the configured driver from an accepted readout. It does not load the generic classifier presets.
 
 ## Performance Considerations
 

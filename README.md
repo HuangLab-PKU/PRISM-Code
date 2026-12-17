@@ -28,6 +28,13 @@ Open `prism_demo/DEMO_processed/readout/` to inspect `mapping_gmm.csv`, `validat
 | Raw tiles | Stitch upstream with `spatial_img_core` (access on request) or prepare a [supported layout](docs/data-architecture.md). |
 | Paper-era workflows | Use the [publication tag](https://github.com/HuangLab-PKU/PRISM-Code/tree/publication-NBT-tag) with its matching instructions. |
 
+## Repository guide
+
+- **Run and review** — [configured runs](docs/run-pipeline.md), [browser GUI and mask import](docs/manual_gating.md), [output files](docs/output_layout.md).
+- **Adapt a run** — [configuration files](configs/), [individual stages](scripts/README.md) and [notebook guide](notebooks/README.md).
+- **Develop** — [Python package](prism/), [synthetic example](examples/prism46_demo.py) and [tests](tests/).
+- **Revisit older workflows** — [archived scripts and replacements](archive/README.md). Package-level `legacy/` modules remain available for existing imports.
+
 ## Data Sources
 
 Stitched raw images are provided on zenodo.org, download based on your needs:
