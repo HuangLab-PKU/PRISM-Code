@@ -8,6 +8,8 @@ PRISM identifies RNA molecules from colour and intensity measurements in a singl
 
 ## Try PRISM30
 
+The example uses [publication numbering](docs/run-pipeline.md#publication-numbering). Check the slot order before reusing an earlier panel.
+
 Use Python 3.10+ in a dedicated environment. This synthetic example runs without microscopy data or a GPU.
 
 ```bash

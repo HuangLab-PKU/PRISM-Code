@@ -2,6 +2,21 @@
 
 # 运行 PRISM
 
+## 发表版编号
+
+[默认 PRISM30 码本](../configs/codebooks/prism30.csv)按[论文版本中的重排函数](https://github.com/HuangLab-PKU/PRISM-Code/blob/publication-NBT-tag/scripts/gene_calling_1_preprocess.py#L206-L232)编号。每层从红色顶点出发，先沿三角形外圈排列，最后是内部三个颜色码。
+
+| 颜色位置 | 低 G 层 | 高 G 层 |
+| --- | --- | --- |
+| R | PR1 | PR16 |
+| Ye | PR5 | PR20 |
+| B | PR9 | PR24 |
+| 内部三点 | PR13–15 | PR28–30 |
+
+**历史运行**使用的[旧版逐行码本](../configs/codebooks/legacy/prism30_rowwise.csv)把蓝色顶点编号为 PR15 和 PR30。恢复旧任务时保留原码本、panel 和代码版本。重新分析时，先用四个通道的等级匹配物理位置，再对齐 panel，使用新目录运行。不要按行号直接改旧结果，初始化顺序变化也可能改变拟合结果。
+
+自定义码本仍按显式设计处理。可选的 PoSTcode 比例表在相同的 30 个编号后另加 `Pure_Cy3` 类别。PRISM30 颜色网格本身没有纯层槽位。更正编号不会自动恢复历史光学校正、分层阈值或 `Other` 拒识规则。
+
 在仓库根目录运行 `python -m prism.pipeline --config run.yaml`。示例和未填写 `profile` 的配置默认选择 PRISM30。建议将方案明确写进可复现的配置。程序不会根据文件名推断 panel。
 
 | profile | 设计与用途 | calibration_id |

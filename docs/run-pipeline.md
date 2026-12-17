@@ -2,6 +2,21 @@
 
 # Run PRISM
 
+## Publication numbering
+
+The [default PRISM30 codebook](../configs/codebooks/prism30.csv) follows the [published reorder function](https://github.com/HuangLab-PKU/PRISM-Code/blob/publication-NBT-tag/scripts/gene_calling_1_preprocess.py#L206-L232). Each layer starts at the red vertex, follows the perimeter and ends with the three interior words.
+
+| Colour landmark | Low G | High G |
+| --- | --- | --- |
+| R | PR1 | PR16 |
+| Ye | PR5 | PR20 |
+| B | PR9 | PR24 |
+| Interior | PR13–15 | PR28–30 |
+
+**Existing runs.** The [previous row-wise example](../configs/codebooks/legacy/prism30_rowwise.csv) assigns the blue corners to PR15 and PR30. Keep the original codebook, panel and revision for exact resume. For a new analysis match all four channel grades, then align the panel to the corresponding slots in a fresh run. Do not rename existing calls by row number. Changing the codebook seed order can also change the fitted assignments.
+
+Custom codebooks retain their declared order. The optional PoSTcode ratio table uses the same 30 IDs followed by its separate `Pure_Cy3` class. The PRISM30 grid itself has no pure-layer slot. The numbering change does not reproduce historical optical correction, layer cuts or rejection of `Other`.
+
 Use one command from the repository root after installing the package.
 
 ```bash

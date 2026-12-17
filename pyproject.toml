@@ -64,7 +64,7 @@ Publication = "https://doi.org/10.1038/s41587-025-02883-7"
 include = ["prism*"]
 
 [tool.setuptools.package-data]
-prism = ["gate_editor.html", "gate_editor.js"]
+prism = ["gate_editor.html", "gate_editor.js", "configs/codebooks/prism30_codebook.csv"]
 
 [tool.pytest.ini_options]
 # Without an explicit testpaths, collection walks the repo and picks up the

@@ -8,6 +8,8 @@ PRISM 通过单轮成像中的颜色与强度组合识别 RNA。输入拼接图�
 
 ## 试跑 PRISM30
 
+示例使用[发表版编号](docs/run-pipeline.zh-CN.md#发表版编号)。复用旧 panel 前请核对槽位。
+
 在 Python 3.10 或更高版本的独立环境中执行。合成示例无需下载显微图像，也无需 GPU。
 
 ```bash
