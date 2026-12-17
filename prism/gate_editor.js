@@ -36,6 +36,107 @@ async function openEditor() {
   const pointOnCanvas = point => toUnit(point).map((value, i) => (value - offset[i]) * zoom
     * [canvas.clientWidth, canvas.clientHeight][i]);
 
+  // Render raw counts locally. Display settings never enter the gate document.
+  const raster = el("density-canvas");
+  const rangePanel = el("density-range");
+  const low = el("density-low");
+  const high = el("density-high");
+  const scale = el("density-scale");
+  const levels = new Map();
+  let values;
+  let peak = 0;
+  let blackPoint = 0, whitePoint = 1;
+  const blackField = el("black-value"), whiteField = el("white-value");
+  let frame;
+  let rendered = null;
+
+  function paintDensity() {
+    if (!values || raster.hidden) return;
+    const lo = blackPoint, hi = whitePoint;
+    const log = scale.value === "log";
+    const span = log ? Math.log1p(hi - lo) : hi - lo;
+    const brush = raster.getContext("2d");
+    const pixels = brush.createImageData(raster.width, raster.height);
+    let saturated = 0;
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+      if (value > hi) saturated++;
+      const delta = Math.max(0, Math.min(value, hi) - lo);
+      const level = (log ? Math.log1p(delta) : delta) / span;
+      const rgb = bundle.density.palette[Math.round(level * 255)];
+      pixels.data[i * 4] = rgb[0];
+      pixels.data[i * 4 + 1] = rgb[1];
+      pixels.data[i * 4 + 2] = rgb[2];
+      pixels.data[i * 4 + 3] = 255;
+    }
+    brush.putImageData(pixels, 0, 0);
+    el("density-info").textContent = "Peak " + peak.toLocaleString() +
+      " spots/bin · " + saturated.toLocaleString() + " bins above white";
+  }
+
+  function setLevels(black, white) {
+    const limit = Math.max(peak, 1);
+    blackPoint = clamp(Math.round(black), 0, limit - 1);
+    whitePoint = clamp(Math.round(white), blackPoint + 1, limit);
+    blackField.max = limit - 1;
+    whiteField.max = limit;
+    blackField.value = blackPoint;
+    whiteField.value = whitePoint;
+    for (const [slider, point] of [[low, blackPoint], [high, whitePoint]]) {
+      slider.value = Math.round(1000 * Math.log1p(point) / Math.log1p(limit));
+      slider.setAttribute("aria-valuetext", point.toLocaleString() + " spots per bin");
+    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(paintDensity);
+  }
+
+  function displayDensity(data) {
+    const show = Boolean(data) && el("view").value === "1";
+    rangePanel.hidden = raster.hidden = !show;
+    el("background").hidden = show || Boolean(layerCuts);
+    if (!show) return;
+    if (rendered === data) {
+      paintDensity();
+      return;
+    }
+    rendered = data;
+    raster.width = data.width;
+    raster.height = data.height;
+    const bytes = Uint8Array.from(atob(data.counts), c => c.charCodeAt(0));
+    const view = new DataView(bytes.buffer);
+    values = new Uint32Array(data.width * data.height);
+    peak = 0;
+    for (let i = 0; i < values.length; i++) {
+      values[i] = view.getUint32(4 * i, true);
+      peak = Math.max(peak, values[i]);
+    }
+    const saved = levels.get(layer());
+    setLevels(saved?.black ?? 0, saved?.white ?? peak);
+  }
+
+  function adjustRange(event) {
+    const input = event.target;
+    let value = input.valueAsNumber;
+    if (input.type === "range") {
+      value = Math.expm1(value / 1000 * Math.log1p(Math.max(1, peak)));
+    }
+    if (!Number.isFinite(value)) return setLevels(blackPoint, whitePoint);
+    if (input === low || input === blackField) {
+      setLevels(Math.min(value, whitePoint - 1), whitePoint);
+    } else {
+      setLevels(blackPoint, value);
+    }
+    levels.set(layer(), {black: blackPoint, white: whitePoint});
+  }
+  for (const slider of [low, high]) slider.addEventListener("input", adjustRange);
+  for (const field of [blackField, whiteField]) field.addEventListener("change", adjustRange);
+  scale.addEventListener("change", paintDensity);
+  el("density-reset").addEventListener("click", () => {
+    levels.delete(layer());
+    scale.value = "log";
+    setLevels(0, peak);
+  });
+
   function addOption(select, value, text) {
     const option = new Option(text, value);
     select.add(option);
@@ -53,7 +154,7 @@ async function openEditor() {
   function moveViewport() {
     const bound = 1 - 1 / zoom;
     offset = offset.map(value => clamp(value, 0, bound));
-    for (const asset of [el("background"), el("selection")]) {
+    for (const asset of [el("background"), raster, el("selection")]) {
       asset.style.width = asset.style.height = zoom * 100 + "%";
       asset.style.left = -offset[0] * zoom * 100 + "%";
       asset.style.top = -offset[1] * zoom * 100 + "%";
@@ -168,10 +269,7 @@ async function openEditor() {
         const response = await post("preview", document, controller.signal);
         const result = await response.json();
         if (controller.signal.aborted) return;
-        if (result.density_png) {
-          el("background").src = "data:image/png;base64," + result.density_png;
-          el("background").hidden = false;
-        }
+        if (result.density) displayDensity(result.density);
         el("selection").src = "data:image/png;base64," + result.overlay_png;
         hasOverlay = result.selected > 0;
         el("selection").hidden = !hasOverlay || !el("show-selection").checked;
@@ -282,7 +380,7 @@ async function openEditor() {
 
   function updateImage() {
     el("background").src = bundle.layers[layer()][Number(el("view").value)];
-    el("background").hidden = Boolean(layerCuts);
+    displayDensity(layerCuts ? null : bundle.density?.layers[layer()]);
     refresh();
   }
 
@@ -292,7 +390,9 @@ async function openEditor() {
     const histogram = el("layer-histogram");
     const brush = histogram.getContext("2d");
     const [min, max] = info.range;
-    const step = (max - min) / 1000;
+    // A rare extreme G/A value must not clamp small typed cuts near zero.
+    // This is a separation guard only. Numeric inputs keep step="any".
+    const separation = Math.min((max - min) / 1000, 1e-6);
     let dragging = -1;
     const displayedCuts = () => layerCuts ?? info.cuts;
     const inputs = info.cuts.map((_, index) => {
@@ -333,14 +433,15 @@ async function openEditor() {
     function change(index, value) {
       const next = [...displayedCuts()];
       if (!Number.isFinite(value)) { repaint(); return; }
-      const low = (next[index - 1] ?? min) + step;
-      const high = (next[index + 1] ?? max) - step;
+      const low = (next[index - 1] ?? min) + separation;
+      const high = (next[index + 1] ?? max) - separation;
       if (low >= high) { repaint(); return; }
       next[index] = clamp(value, low, high);
       layerCuts = next;
       dirty = true;
       el("view").value = "1";
       el("view").disabled = true;
+      displayDensity(null);
       repaint();
       queuePreview();
     }

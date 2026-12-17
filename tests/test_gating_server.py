@@ -1,6 +1,7 @@
 """Test the hosted editor's exact selection and independent, read-only download."""
 
 from io import BytesIO
+import base64
 import json
 from threading import Thread
 from urllib.error import HTTPError
@@ -62,6 +63,17 @@ def test_preview_and_download_agree_and_do_not_include_hidden_spot(context):
                 bundle = json.load(response)
                 assert response.headers["Cache-Control"] == "no-store"
                 assert response.headers["Content-Security-Policy"]
+            # The server and offline editor render the same lossless counts.
+            from prism.gating import export_bundle
+            bundle_dir = context.config_path.parent / "offline"
+            export_bundle(context, bundle_dir)
+            script = (bundle_dir / "manifest.js").read_text().strip()
+            offline = json.loads(script.split(" = ", 1)[1][:-1])
+            assert bundle["density"] == offline["density"]
+            raster = bundle["density"]["layers"]["0"]
+            import numpy as np
+            counts = np.frombuffer(base64.b64decode(raster["counts"]), dtype="<u4")
+            assert counts.sum() == 3
             document = gate_document(GateWorkspace(context))
             assert bundle["source"] == document["source"]
             request = Request(base + "/preview", data=json.dumps(document).encode(),

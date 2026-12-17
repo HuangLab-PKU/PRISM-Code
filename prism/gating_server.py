@@ -16,7 +16,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
 from PIL import Image
 
-from .gating import GateWorkspace, MAX_GATE_BYTES, implementation_fingerprint, manifest
+from .gating import (
+    GateWorkspace, MAX_GATE_BYTES, density_counts, density_data,
+    implementation_fingerprint, manifest,
+)
 
 
 def selection_image(workspace, evidence, rows):
@@ -43,6 +46,7 @@ def create_server(ctx, port, public_origin=None):
     implementation = implementation_fingerprint()
     bundle = manifest(ctx, workspace.source, workspace.meta, server=True,
                       baseline=workspace.baseline_sha256, layer_score=workspace.score_info)
+    bundle["density"] = density_data(workspace)
     figures = ctx.read_dir / "figures"
     static = {
         "/": (Path(__file__).with_name("gate_editor.html").read_bytes(), "text/html; charset=utf-8"),
@@ -59,17 +63,7 @@ def create_server(ctx, port, public_origin=None):
 
     @lru_cache(maxsize=12)
     def layer_density(layer, cuts):
-        rows, _ = workspace.layer_rows(layer, cuts)
-        width, height = workspace.meta["width_px"], workspace.meta["height_px"]
-        density = np.bincount(workspace.raster_pixels[rows], minlength=width * height)
-        logged = np.log1p(density.reshape(height, width))
-        scale = np.percentile(logged[logged > 0], 98) if logged.any() else 1
-        level = np.clip(logged / scale, 0, 1)[..., None]
-        dark, light = np.array([12, 16, 23]), np.array([255, 186, 105])
-        image = BytesIO()
-        Image.fromarray((dark + level * (light - dark)).astype(np.uint8)).save(
-            image, format="PNG", compress_level=1)
-        return base64.b64encode(image.getvalue()).decode("ascii")
+        return density_counts(workspace, layer, cuts)
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -152,7 +146,7 @@ def create_server(ctx, port, public_origin=None):
                         "selected": int(np.count_nonzero(evidence[rows])),
                         "visible": len(rows), "outside": outside,
                         "overlay_png": selection_image(workspace, evidence, rows),
-                        "density_png": layer_density(layer, cuts) if cuts is not None else None,
+                        "density": layer_density(layer, cuts) if cuts is not None else None,
                     })
                 else:
                     self.download(document, result)

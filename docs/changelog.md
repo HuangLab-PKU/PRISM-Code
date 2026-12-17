@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Adjust the [density range](manual_gating.md#adjust-density-without-changing-a-gate) in the hosted and offline editors. Re-export older review bundles to enable the new controls.
+- Add an [archived assignment checklist](run-pipeline.md#compare-an-archived-manual-assignment) for matching spot IDs, codebook order and colour coordinates.
+
 ### PRISM30 and bilingual documentation
 
 - Default to PRISM30 when the run profile is omitted. Require an explicit codebook and retain all named profiles.

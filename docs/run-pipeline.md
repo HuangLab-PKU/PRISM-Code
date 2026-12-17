@@ -64,3 +64,22 @@ For an older run with `r01_ex*` headers, even if `prism_run_v1` loads, the stitc
 For PRISM profiles, `publish_density: true` requests additional density products from spatial-cells and requires a stitched mosaic. Segmentation and expression matrices are separate downstream steps.
 
 See [output layout](output_layout.md), [automatic QC](qc.md) and [manual gating](manual_gating.md).
+
+## Compare an archived manual assignment
+
+For a published dataset, begin with the exact raw spot table used by the annotator. Repeating detection can move or remove points. A table with a blank first header and columns `Y,X,R,Ye,B,G` can replace the example import block as follows, **only if the recorded axes match**.
+
+```yaml
+readout_import:
+  intensity: original/raw_spot_intensity_value.csv
+  intensity_state: raw
+  index_column: "Unnamed: 0"
+  channels: {chn01: Ye, chn02: B, chn03: R, chn04: G}
+```
+
+1. Check whether the original integer index survives in both tables. Verify X and Y for every matched ID. Several detections may share one coordinate. If stable IDs are unavailable, report ambiguous matches separately. Do not silently keep the first coordinate.
+2. Verify each slot against its four grade values, including the layer. Two valid 30-row codebooks can enumerate the same colours in different orders. For example, a row-wise design and one that follows the perimeter agree at the first few slots but can disagree later. Use the actual design in a separate file. Do not infer slot identity from a filename or row count.
+3. Check background subtraction, channel unmixing, gain, the colour denominator, intensity filters and the layer rule. The default PRISM30 profile uses the input channels directly. The historical plot may use a corrected blue channel and scaled G. A two-threshold rule that excludes a band cannot be reproduced with a single layer cut. Never declare transformed values as raw.
+4. Compare the same spot population before comparing labels. Report the number absent from the reference, the fraction of hand-selected spots assigned the same target, and the fraction of `Other` assigned any target. A high posterior alone does not reproduce manual rejection. Inspect the [density display](manual_gating.md) before redrawing gates.
+
+A gate document is bound to a particular run. Use the original coordinate transformation and layer membership for an exact historical replay. If you only have the old label table, treat it as a reference and draw new gates on the current run. Do not edit the source hashes.

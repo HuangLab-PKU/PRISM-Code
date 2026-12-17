@@ -1,6 +1,7 @@
 """Export or apply manual colour-space gates independently of automatic calling."""
 
 import argparse
+import base64
 from collections import OrderedDict
 import hashlib
 import json
@@ -92,9 +93,36 @@ def manifest(ctx, source, meta, *, server=False, baseline=None, layer_score=None
     }
 
 
+def density_counts(workspace, layer, cuts=None):
+    """Return unclipped little-endian counts, in the editor's top-left frame."""
+    rows, _ = workspace.layer_rows(layer, cuts)
+    w, h = workspace.meta["width_px"], workspace.meta["height_px"]
+    pixels = np.bincount(workspace.raster_pixels[rows], minlength=w * h)
+    counts = pixels.reshape(h, w)
+    if w % 2 == 0 and h % 2 == 0:
+        counts = counts.reshape(h // 2, 2, w // 2, 2).sum(axis=(1, 3))
+    return {
+        "width": counts.shape[1], "height": counts.shape[0],
+        "counts": base64.b64encode(counts.astype("<u4").tobytes()).decode("ascii"),
+    }
+
+
+def density_data(workspace):
+    """Prepare the same count rasters for the server and the offline bundle."""
+    from matplotlib import colormaps
+
+    palette = colormaps["inferno"](np.linspace(0, 1, 256), bytes=True)
+    return {
+        "palette": palette[:, :3].tolist(),
+        "layers": {k: density_counts(workspace, k) for k in workspace.rows},
+    }
+
+
 def export_bundle(ctx, directory):
-    source, meta = gate_source(ctx)
-    bundle = manifest(ctx, source, meta)
+    workspace = GateWorkspace(ctx, load_baseline=False)
+    bundle = manifest(ctx, workspace.source, workspace.meta)
+    bundle["density"] = density_data(workspace)
+    workspace.ensure_current()
     figures = ctx.read_dir / "figures"
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "manifest.js").write_text(
@@ -151,7 +179,7 @@ def polygon_vertices(value, lower, upper):
 class GateWorkspace:
     """One bound, read-only run. Preview and export share spot selection."""
 
-    def __init__(self, ctx):
+    def __init__(self, ctx, *, load_baseline=True):
         self.ctx = ctx
         self.meta, paths = source_files(ctx)
         self.stamps = {path: _stamp(path) for path in paths.values()}
@@ -221,7 +249,7 @@ class GateWorkspace:
         path = ctx.read_dir / "mapping_gmm.csv"
         self.baseline = None
         self.baseline_sha256 = None
-        if path.is_file():
+        if load_baseline and path.is_file():
             self.stamps[path] = _stamp(path)
             self.baseline_sha256 = digest(path)
             baseline = pd.read_csv(path, usecols=["index", "Y", "X", "Gene",
@@ -393,6 +421,9 @@ def apply_masks(ctx, bundle: Path, masks: list, output: Path) -> None:
         raise ValueError("Expected an exported gate bundle")
     saved = json.loads(script[len(prefix):-1])
     expected = manifest(ctx, workspace.source, workspace.meta)
+    if isinstance(saved, dict):
+        # Recolouring does not affect the image hashes or the mask coordinate system.
+        saved.pop("density", None)
     if saved != json.loads(json.dumps(expected)):
         raise ValueError("Mask bundle does not match the run")
     layers = expected["layers"]

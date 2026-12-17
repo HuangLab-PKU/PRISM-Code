@@ -83,3 +83,13 @@ Each `--mask` takes the original image filename, a **panel probe number** and th
 This command checks the exported run and image hashes. A bare PNG cannot prove which image it was drawn on. Only import masks whose origin you know. With a different raster, layer split or source run, redraw on a fresh export. Use the [paper version](https://github.com/HuangLab-PKU/PRISM-Code/tree/publication-NBT-tag) for original desktop sessions.
 
 The CSV contains only visible, selected spots. All spots sharing a selected pixel are included. Masks for one target are combined. Conflicting targets, empty selections, unknown probes and unprinted probes are rejected. The receipt records image names and mask hashes. Existing files are never replaced. Use browser polygons for trim, relabel or revised layer cuts.
+
+## Adjust density without changing a gate
+
+In **Density**, the editor rebuilds a count grid from visible spots. Each bin covers 2 × 2 pixels of a standard 800 × 700 layer. The display uses the original plot extent. It can recover differences hidden by saturation in the saved PNG because it uses counts before colour mapping.
+
+- Start with **Log** and **Reset** for the full count range. If a very bright bin hides weaker clusters, lower **White** until the faint peaks appear. Raise it again if neighbouring peaks look fused. The readout shows how many bins exceed white.
+- Raise **Black** to suppress a diffuse background. Use **Linear** to compare intense peaks. Drag the logarithmically spaced sliders or type counts and press Enter. Match the two limits and scale across layers for direct comparison.
+- Black and white points are remembered per layer during this session. The controls affect the density display only. They leave spot IDs, gate vertices, assignments, stored PNGs and exported JSON unchanged. **Adjust layers** changes which spots belong to each layer and is a separate operation.
+
+Re-export old offline bundles to obtain the controls. Keep the original run and gate files. A flattened PNG alone cannot recover clipped counts.
